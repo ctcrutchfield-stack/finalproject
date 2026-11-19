@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>California's Thermal Whiplash | DSC 106 Prototype</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-top-bar">
+        <p class="kicker">NOAA GOES-18 Satellite Observations · 2023–2026</p>
+        <button id="theme-toggle" class="theme-btn" aria-label="Toggle Light/Dark Theme">
+          <span id="theme-icon">☀️</span>
+          <span id="theme-label">Light Mode</span>
+        </button>
+      </div>
+      <h1>California's Coastal Engine &amp; Climate Instability</h1>
+      <p class="subtitle">
+        Tracking 1,415 days of inland surface heat, cold California Current upwelling,
+        and atmospheric river moisture plumes across the Golden State.
+      </p>
+    </div>
+  </header>
+
+  <main class="scrolly-container">
+    <!-- Left Column: Narrative Steps -->
+    <section class="narrative-column">
+      <article class="step is-active" data-view="gradient">
+        <span class="step-tag">01 · The Coastal Engine</span>
+        <h2>A State Balanced on a Thermal Cliff</h2>
+        <p>
+          California's coastal climate depends on a stark temperature contrast:
+          cold ocean water upwelled by the <strong>California Current</strong> (~14–18°C)
+          sitting directly beside sun-baked inland valleys (40–55°C).
+        </p>
+        <p>
+          Watch the coastal ocean zones cool while inland regions heat up—creating
+          the pressure gradient that pulls marine layer fog onshore.
+        </p>
+      </article>
+
+      <article class="step" data-view="extremes">
+        <span class="step-tag">02 · Heat Domes &amp; Marine Heatwaves</span>
+        <h2>When the Buffer Breaks</h2>
+        <p>
+          During inland heat domes, the top 5% hottest land pixels (<code>p95</code>) surge
+          past <strong>58°C (136°F)</strong> surface temperatures. When coastal sea surface
+          temperatures simultaneously warm above 20°C, coastal cooling weakens and wildfire
+          risk escalates.
+        </p>
+      </article>
+
+      <article class="step" data-view="moisture">
+        <span class="step-tag">03 · Hydroclimate Whiplash</span>
+        <h2>From Bone-Dry Heat to Atmospheric Rivers</h2>
+        <p>
+          Overlaying GOES-18 <strong>Total Precipitable Water (mm)</strong> reveals California's
+          defining instability: prolonged summer desiccation punctuated by narrow winter
+          moisture plumes exceeding <strong>30 mm</strong> sweeping across the coast.
+        </p>
+      </article>
+
+      <article class="step" data-view="explorer">
+        <span class="step-tag">04 · Regional &amp; Timeline Explorer</span>
+        <h2>Scrub Through 4 Years of Satellite Data</h2>
+        <p>
+          Click any region on the California map or use the playback scrubber to watch
+          seasonal shifts unfold day by day from 2023 through 2026.
+        </p>
+      </article>
+    </section>
+
+    <!-- Right Column: Sticky Visualization Stage -->
+    <aside class="chart-column">
+      <div class="chart-card">
+        <!-- Top Controls -->
+        <div class="controls-bar">
+          <div class="control-group">
+            <label for="region-select">Region:</label>
+            <select id="region-select">
+              <option value="ca">All California &amp; Coast</option>
+              <option value="norcal">NorCal (38°N–42°N)</option>
+              <option value="central">Central Coast / Bay (35°N–38°N)</option>
+              <option value="socal">SoCal Bight (32°N–35°N)</option>
+            </select>
+          </div>
+
+          <div class="view-pills" id="view-pills">
+            <button class="pill active" data-view="gradient">Thermal Gradient</button>
+            <button class="pill" data-view="extremes">p95 Extremes</button>
+            <button class="pill" data-view="moisture">Moisture Whiplash</button>
+          </div>
+        </div>
+
+        <!-- Animation Playback Bar -->
+        <div class="playback-bar">
+          <button id="play-btn" class="play-btn">▶ Play</button>
+          <input type="range" id="date-slider" min="0" max="1414" value="200" />
+          <span id="active-date-badge" class="date-badge">2023-07-20</span>
+        </div>
+
+        <div id="chart-title" class="chart-header">
+          <h3>Daily Land vs. Ocean Surface Temperature (°C)</h3>
+          <span id="chart-meta">21:00 UTC (2:00 PM PDT) Satellite Pass</span>
+        </div>
+
+        <!-- Dual Stage: California Map + Timeline -->
+        <div class="vis-grid">
+          <div id="map-vis" class="map-panel"></div>
+          <div id="vis" class="line-panel"></div>
+        </div>
+
+        <div id="tooltip" class="tooltip hidden"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <p>
+      Data source: NOAA GOES-18 ABI L2 Products (<code>ABI-L2-LSTC</code>,
+      <code>ABI-L2-SSTF</code>, <code>ABI-L2-TPWC</code>) via AWS Open Data Registry.
+    </p>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
