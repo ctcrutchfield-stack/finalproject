@@ -47,7 +47,98 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* HERO */
+/* ==========================================================================
+   AUTO-FADING COASTAL FOG COLD OPEN
+   ========================================================================== */
+.fog-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(216, 227, 238, 0.96), rgba(236, 243, 249, 0.94));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.8s ease;
+}
+
+.fog-curtain.is-cleared {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.fog-layer {
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  transition: transform 3.2s ease-out, opacity 2.2s ease-out;
+}
+
+.fog-layer-1 {
+  background-image:
+    radial-gradient(circle at 22% 32%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 48%),
+    radial-gradient(circle at 75% 65%, rgba(226, 236, 245, 0.85) 0%, rgba(226, 236, 245, 0) 52%),
+    radial-gradient(circle at 50% 45%, rgba(241, 246, 251, 0.9) 0%, rgba(241, 246, 251, 0) 60%);
+  transform: translateX(0) scale(1);
+}
+
+.fog-layer-2 {
+  background-image:
+    radial-gradient(circle at 68% 28%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 50%),
+    radial-gradient(circle at 30% 72%, rgba(210, 224, 236, 0.8) 0%, rgba(210, 224, 236, 0) 54%);
+  transform: translateX(0) scale(1.04);
+}
+
+.fog-curtain.is-drifting .fog-layer-1 {
+  transform: translateX(8%) scale(1.08);
+}
+
+.fog-curtain.is-drifting .fog-layer-2 {
+  transform: translateX(-7%) scale(1.12);
+}
+
+.fog-overlay-hud {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 660px;
+  padding: 1.5rem 2rem;
+}
+
+.fog-kicker {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #0f172a;
+  font-weight: 800;
+  margin-bottom: 0.55rem;
+  opacity: 0.78;
+}
+
+.fog-prompt {
+  font-size: clamp(1.85rem, 4vw, 3rem);
+  line-height: 1.15;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 22px rgba(255, 255, 255, 0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fog-curtain {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   HERO & HEADER CONTROLS (UNIT TOGGLE + THEME MENU)
+   ========================================================================== */
 .hero {
   background: radial-gradient(circle at 20% 20%, rgba(255, 90, 54, 0.14), transparent 55%),
               radial-gradient(circle at 80% 30%, rgba(56, 189, 248, 0.12), transparent 50%),
@@ -76,6 +167,46 @@ body {
   letter-spacing: 0.1em;
   color: var(--cool);
   font-weight: 700;
+}
+
+.header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.unit-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.unit-toggle-group.compact {
+  background: var(--surface-alt);
+}
+
+.unit-btn {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 999px;
+  padding: 0.28rem 0.62rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.unit-btn:hover {
+  color: var(--text);
+}
+
+.unit-btn.active {
+  background: var(--cool);
+  color: #05131d;
 }
 
 .theme-dropdown {
@@ -219,7 +350,9 @@ h1 {
   transform: translateY(-1px);
 }
 
-/* SCROLLYTELLING LAYOUT */
+/* ==========================================================================
+   SCROLLYTELLING LAYOUT
+   ========================================================================== */
 .scrolly-layout {
   max-width: 1380px;
   margin: 0 auto;
@@ -230,7 +363,6 @@ h1 {
   align-items: start;
 }
 
-/* STICKY VISUALIZATION STAGE */
 .vis-stage {
   position: sticky;
   top: 1.1rem;
@@ -413,7 +545,7 @@ select {
 
 .region-shape {
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.25s ease, fill 0.35s ease;
 }
 
 .region-shape:hover {
@@ -493,11 +625,13 @@ select {
   display: none;
 }
 
-/* NARRATIVE STEPS */
+/* ==========================================================================
+   NARRATIVE STEPS, GUESS CARD & TIME-LAPSE STEPS
+   ========================================================================== */
 .narrative-column {
   display: flex;
   flex-direction: column;
-  gap: 36vh;
+  gap: 32vh;
   padding-bottom: 18vh;
 }
 
@@ -507,7 +641,7 @@ select {
   border-radius: 12px;
   padding: 1.45rem;
   opacity: 0.72;
-  transition: opacity 0.25s ease, border-color 0.25s ease;
+  transition: opacity 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
 }
 
 .step.is-active {
@@ -537,6 +671,10 @@ select {
   margin-bottom: 0.85rem;
 }
 
+.step p:last-child {
+  margin-bottom: 0;
+}
+
 .callout {
   background: var(--surface-alt);
   border-left: 3px solid var(--heat);
@@ -545,6 +683,141 @@ select {
   font-size: 0.88rem !important;
   color: var(--text) !important;
   margin-bottom: 0 !important;
+}
+
+/* GUESS-THEN-REVEAL INTERACTIVE CARD */
+.guess-step {
+  border-left: 4px solid var(--cool);
+}
+
+.guess-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.stepper-box {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.stepper-btn {
+  background: transparent;
+  color: var(--text);
+  border: none;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.stepper-btn:hover {
+  background: rgba(56, 189, 248, 0.16);
+}
+
+#guess-input {
+  width: 74px;
+  text-align: center;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-left: 1px solid var(--surface-border);
+  border-right: 1px solid var(--surface-border);
+  padding: 0.45rem 0.25rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#guess-input:focus {
+  outline: none;
+}
+
+.reveal-btn {
+  background: var(--heat);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.reveal-btn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.guess-result {
+  margin-top: 1rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-left: 3px solid var(--heat);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+
+.guess-result.hidden {
+  display: none;
+}
+
+.guess-headline {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 0.35rem;
+}
+
+.guess-delta {
+  font-size: 0.88rem;
+  color: var(--text-body);
+  margin-bottom: 0.65rem;
+}
+
+.year-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+}
+
+.year-pill-stat {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  text-align: center;
+}
+
+.year-pill-stat span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.year-pill-stat strong {
+  font-size: 0.95rem;
+  color: var(--heat);
+}
+
+/* JULY 2024 TIME-LAPSE STEPS */
+.timelapse-step {
+  border-left: 3px solid var(--fire);
+  padding: 1.15rem 1.35rem;
+}
+
+.timelapse-step h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.45rem;
 }
 
 /* CHAPTER 05 TAKEAWAY GRID */
@@ -606,16 +879,6 @@ select {
 
 .video-header h2 {
   font-size: 1.45rem;
-}
-
-.video-link-btn {
-  background: var(--cool);
-  color: #05131d;
-  text-decoration: none;
-  padding: 0.45rem 0.95rem;
-  border-radius: 8px;
-  font-size: 0.84rem;
-  font-weight: 700;
 }
 
 .video-status-pill {
@@ -719,7 +982,8 @@ select {
   .kpi-strip {
     grid-template-columns: repeat(2, 1fr);
   }
-  .takeaway-grid {
-    grid-template-columns: 1fr;
+  .takeaway-grid,
+  .year-breakdown-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
