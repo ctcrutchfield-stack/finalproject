@@ -12,17 +12,27 @@
   <header class="hero">
     <div class="hero-inner">
       <div class="hero-top-bar">
-        <p class="kicker">NOAA GOES-18 Geostationary Satellite · 2023–2026</p>
+        <p class="kicker">NOAA GOES-18 Geostationary Satellite · Jan 1, 2023 – Nov 15, 2026 (1,415 Days)</p>
         <button id="theme-toggle" class="theme-btn" aria-label="Toggle Light/Dark Theme">
           <span id="theme-icon">☀️</span>
           <span id="theme-label">Light Mode</span>
         </button>
       </div>
+
+      <p class="hook-question">
+        What if California’s summer fog—its natural coastal air conditioner—just stopped showing up?
+      </p>
       <h1>California's Coastal Engine, Hydroclimate Whiplash &amp; Wildfire Risk</h1>
+      <p class="byline">
+        By <strong>Canyon Crutchfield</strong> <!-- Add teammate names here if applicable --> · DSC 106 Final Project
+      </p>
+
       <p class="subtitle">
-        California's ecosystems depend on predictable seasons—cool coastal fog in summer and
-        steady winter rain. Four years of GOES-18 satellite telemetry reveal how violent swings
-        between atmospheric rivers and extreme heat domes turn wet-season growth into explosive wildfire fuel.
+        California’s seasons used to arrive on a predictable schedule: cool, foggy coastal summers
+        <strong>AND</strong> wet winters that grew chaparral and grass fuel. <strong>BUT</strong> when
+        the marine thermal buffer stalls and week-to-week temperatures swing by over 25°C,
+        <strong>THEREFORE</strong> the same landscape can stay quiet one year (42,145 MW total fire power
+        in 2023) and turn explosive the next (352,845 MW in 2024—8× higher).
       </p>
 
       <!-- Quick Event Jump Pills -->
@@ -33,58 +43,99 @@
   </header>
 
   <main class="scrolly-container">
-    <!-- Left Column: Narrative Story Chapters -->
+    <!-- Left Column: Progressive Scrollytelling Narrative -->
     <section class="narrative-column">
-      <article class="step is-active" data-view="gradient">
-        <span class="step-tag">Chapter 01 · The Coastal Engine</span>
-        <h2>When California's Natural Air Conditioner Stalls</h2>
+      <!-- CHAPTER 01 -->
+      <article class="step is-active" data-view="gradient" data-substep="buffer">
+        <span class="step-tag">Chapter 01a · The Predictable Baseline</span>
+        <h2>How California’s Coastal Air Conditioner Works</h2>
         <p>
-          Normally, cold ocean water upwelled by the <strong>California Current</strong> (~13–17°C)
-          acts as a thermal buffer against hot inland valleys, pulling cooling marine fog onshore.
+          In a predictable California season, cold ocean water upwelled by the
+          <strong>California Current</strong> (~13–17°C) sits beside warm inland valleys,
+          pulling cooling marine fog onshore.
         </p>
         <p>
-          This chart plots daily <strong>departure from normal coastal balance</strong>. Drops below
-          the center line indicate strong marine cooling; spikes above zero show inland heat domes
-          or warm ocean anomalies overpowering the coastal buffer.
-        </p>
-      </article>
-
-      <article class="step" data-view="whiplash">
-        <span class="step-tag">Chapter 02 · Hydroclimate Whiplash</span>
-        <h2>Feast-or-Famine Swings Grow Fuel</h2>
-        <p>
-          Plotting <strong>Inland Heat (°C)</strong> above the center spine against inverted
-          <strong>Atmospheric Moisture (mm)</strong> below exposes California's defining instability:
-          intense winter atmospheric rivers (&gt;30 mm) followed months later by prolonged summer
-          desiccation (&lt;10 mm).
-        </p>
-        <p>
-          Heavy winter moisture triggers dense grass and brush growth—which rapidly dries into
-          kindling when summer surface temperatures surge past <strong>55°C (131°F)</strong>.
+          This chart plots daily departure from the <strong>2023–2026 mean land–sea gradient
+          (16.0°C)</strong>. Cool blue dips below zero (reaching <strong>−27.2°C</strong>) show
+          winter and spring marine dominance.
         </p>
       </article>
 
-      <article class="step" data-view="wildfire">
+      <article class="step" data-view="gradient" data-substep="stall">
+        <span class="step-tag">Chapter 01b · When the Buffer Stalls</span>
+        <h2>Inland Heat Overwhelms the Coast</h2>
+        <p>
+          During summer heat domes—peaking on <strong>July 22, 2024</strong> when the hottest 5%
+          of land surfaces (<code>p95</code>) hit <strong>64.1°C (147°F)</strong>—the gradient
+          surges up to <strong>+19.4°C above the 4-year mean</strong>.
+        </p>
+        <p>
+          Even more destabilizing is winter unpredictability: January mean land temperatures
+          jumped from <strong>6.8°C in Jan 2023</strong> to <strong>18.2°C in Jan 2025</strong>
+          and <strong>17.7°C in Jan 2026</strong>—as warm as a typical spring.
+        </p>
+      </article>
+
+      <!-- CHAPTER 02 -->
+      <article class="step" data-view="whiplash" data-substep="levels">
+        <span class="step-tag">Chapter 02a · Moisture vs. Surface Desiccation</span>
+        <h2>Column Water Vapour vs. Dry Ground</h2>
+        <p>
+          Plotting <strong>Mean Land Surface Heat (°C)</strong> above the center spine against
+          <strong>Total Precipitable Water (TPWC, mm)</strong> below reveals an important physical
+          distinction: atmospheric water vapour actually peaks in summer (averaging <strong>25.9 mm</strong>
+          in August vs. <strong>14.7 mm</strong> in January, peaking at <strong>44.4 mm on July 21, 2026</strong>)
+          because warm air holds more moisture.
+        </p>
+        <p>
+          Yet because mean land temperatures simultaneously reach <strong>52.1°C</strong> (with
+          <code>p95</code> hotspots exceeding <strong>55°C on 317 days</strong>), that warm air
+          rapidly strips moisture from soil and vegetation instead of falling as rain.
+        </p>
+      </article>
+
+      <article class="step" data-view="whiplash" data-substep="volatility">
+        <span class="step-tag">Chapter 02b · Rapid Week-to-Week Swings</span>
+        <h2>Whiplash in Under Seven Days</h2>
+        <p>
+          Climate instability is not a smooth upward line—it is abrupt week-to-week shock. While
+          California’s median 7-day temperature shift is only <strong>~4°C</strong>, land surface
+          temperatures surged <strong>+27.6°C in a single week ending February 27, 2026</strong>
+          (jumping from 4.4°C on Feb 20 to 34.0°C on Feb 28).
+        </p>
+        <p>
+          Use the <strong>Levels | 7-Day Volatility Swing</strong> switch above the chart to compare
+          seasonal levels against abrupt week-to-week shocks.
+        </p>
+      </article>
+
+      <!-- CHAPTER 03 -->
+      <article class="step" data-view="wildfire" data-substep="quadrant">
         <span class="step-tag">Chapter 03 · The Consequence</span>
-        <h2>Inside the Wildfire Tinderbox</h2>
+        <h2>Inside the Wildfire Danger Quadrant</h2>
         <p>
-          Every dot represents one day from 2023–2026 mapped by <strong>Land Surface Heat</strong>
-          (horizontal) and <strong>Atmospheric Dryness</strong> (vertical). Circle size and glow
-          encode real <strong>GOES-18 Fire Radiative Power (Megawatts)</strong>.
+          Every circle plots one day from 2023–2026 by <strong>Mean Land Heat</strong> (horizontal)
+          and <strong>Atmospheric Dryness</strong> (vertical, top = drier). Circle area encodes
+          true <strong>GOES-18 Fire Radiative Power (MW)</strong> without artificial capping.
         </p>
         <p>
-          Notice how major fire outbreaks cluster tightly in the upper-right <strong>Extreme Danger
-          Quadrant</strong>—proving how thermal and moisture instability directly drive fire intensity.
+          In the upper-right <strong>Danger Quadrant (&gt;42°C land mean, &lt;15 mm vapour)</strong>,
+          <strong>63% of days</strong> recorded active fire (&gt;10 MW)—nearly double the rate
+          outside (33%). Those <strong>211 days (15% of the record) generated 40% of all wildfire
+          energy</strong>, culminating in the <strong>July 25, 2024</strong> NorCal outbreak
+          (<strong>54,021 MW</strong> statewide; 53,875 MW in NorCal across 44 fire pixels).
         </p>
       </article>
 
-      <article class="step" data-view="explorer">
+      <!-- CHAPTER 04 -->
+      <article class="step" data-view="explorer" data-substep="timeline">
         <span class="step-tag">Chapter 04 · Full 4-Year Diagnostic</span>
-        <h2>Explore 1,415 Days Across Three Coastlines</h2>
+        <h2>Quiet Years vs. Explosive Years</h2>
         <p>
-          Compare <strong>NorCal</strong>, <strong>Central Coast</strong>, and <strong>SoCal</strong>
-          across the full 2023–2026 timeline with wildfire energy spikes overlaid. Click any region
-          on the California map or hit <strong>Play</strong> to scrub through the seasons.
+          Compare <strong>2023</strong> (a quiet baseline year with <strong>42,145 MW</strong> total
+          fire power) against <strong>2024 (352,845 MW)</strong> and <strong>2025 (311,749 MW)</strong>.
+          Switch between the continuous timeline and the <strong>Year-over-Year Comparison</strong>,
+          or click NorCal, Central Coast, or SoCal on the map to isolate regional volatility.
         </p>
       </article>
     </section>
@@ -106,32 +157,35 @@
 
           <div class="view-pills" id="view-pills">
             <button class="pill active" data-view="gradient">01 · Coastal Balance</button>
-            <button class="pill" data-view="whiplash">02 · Whiplash Spine</button>
+            <button class="pill" data-view="whiplash">02 · Whiplash &amp; Swings</button>
             <button class="pill" data-view="wildfire">03 · Fire Quadrant</button>
-            <button class="pill" data-view="explorer">04 · Full Timeline</button>
+            <button class="pill" data-view="explorer">04 · 2023–2026 Explorer</button>
           </div>
         </div>
+
+        <!-- Contextual Sub-Mode Toggle Bar (appears in Ch 02 & Ch 04) -->
+        <div class="submode-bar hidden" id="submode-bar"></div>
 
         <!-- 5-Metric Live KPI Telemetry Strip -->
         <div class="kpi-strip">
           <div class="kpi-box">
-            <span class="kpi-title">Land Temp</span>
+            <span class="kpi-title" id="kpi-land-label">Land Mean (7d)</span>
             <strong class="kpi-val land-color" id="kpi-land">--</strong>
           </div>
           <div class="kpi-box">
-            <span class="kpi-title">Ocean Temp</span>
+            <span class="kpi-title" id="kpi-ocean-label">Ocean Mean (7d)</span>
             <strong class="kpi-val ocean-color" id="kpi-ocean">--</strong>
           </div>
           <div class="kpi-box">
-            <span class="kpi-title">Thermal Gap</span>
+            <span class="kpi-title">Land–Ocean Gap (7d)</span>
             <strong class="kpi-val" id="kpi-grad">--</strong>
           </div>
           <div class="kpi-box">
-            <span class="kpi-title">Moisture (p95)</span>
+            <span class="kpi-title">Moisture p95 (TPWC)</span>
             <strong class="kpi-val moist-color" id="kpi-moist">--</strong>
           </div>
           <div class="kpi-box">
-            <span class="kpi-title">Fire Power</span>
+            <span class="kpi-title" id="kpi-fire-label">CA Fire Power</span>
             <strong class="kpi-val fire-color" id="kpi-fire">--</strong>
           </div>
         </div>
@@ -139,13 +193,14 @@
         <!-- Animation Playback Scrubber -->
         <div class="playback-bar">
           <button id="play-btn" class="play-btn">▶ Play</button>
-          <input type="range" id="date-slider" min="0" max="1414" value="200" />
-          <span id="active-date-badge" class="date-badge">2023-07-20</span>
+          <input type="range" id="date-slider" min="0" max="1414" value="568" />
+          <span id="loop-badge" class="loop-badge hidden">↻ Looping</span>
+          <span id="active-date-badge" class="date-badge">2024-07-22</span>
         </div>
 
         <div id="chart-title" class="chart-header">
-          <h3>Coastal Thermal Balance Anomaly (°C Departure from Normal)</h3>
-          <span id="chart-meta">21:00 UTC (2:00 PM PDT) Satellite Pass</span>
+          <h3>Chapter 01 · Departure from 2023–2026 Mean Land–Sea Gradient (16.0°C)</h3>
+          <span id="chart-meta">7-Day Rolling Mean · 21:00 UTC Pass</span>
         </div>
 
         <!-- Dual Stage: Real California Geo Map + Dynamic Chapter Chart -->
@@ -159,14 +214,94 @@
     </aside>
   </main>
 
+  <!-- CHAPTER 05: CONCLUSION & TAKEAWAYS -->
+  <section class="conclusion-section">
+    <div class="conclusion-card">
+      <span class="step-tag">Chapter 05 · Key Takeaway &amp; What to Watch</span>
+      <h2>Instability Means Quiet Years Can Turn Explosive Overnight</h2>
+      <p class="takeaway-lead">
+        <strong>The Takeaway:</strong> California’s wildfire danger is not spread evenly across summer—it
+        is concentrated in a small fraction of extreme, compound-stress days when thermal and moisture
+        balances break down simultaneously.
+      </p>
+
+      <div class="takeaway-grid">
+        <div class="stat-card">
+          <span class="stat-num fire-color">8.4×</span>
+          <p>
+            <strong>Year-to-Year Volatility:</strong> Total observed fire radiative power surged from
+            <strong>42,145 MW</strong> in 2023 to <strong>352,845 MW</strong> in 2024 (and
+            <strong>311,749 MW</strong> in 2025), proving that a quiet year offers no protection
+            against the next.
+          </p>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num land-color">40%</span>
+          <p>
+            <strong>Concentrated Extremes:</strong> Just <strong>211 days</strong> in the hot-dry
+            danger quadrant (&gt;42°C land mean, &lt;15 mm vapour)—15% of the 4-year record—produced
+            <strong>40% of all fire energy</strong>, led by <strong>54,021 MW</strong> on July 25, 2024.
+          </p>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num ocean-color">+27.6°C</span>
+          <p>
+            <strong>What to Watch (Early Warnings):</strong> Watch for (1) a land–sea gradient flip
+            exceeding 20°C in under a week (as in Feb 20–28, 2026), (2) January land means above
+            17°C, and (3) consecutive days crossing 42°C with TPWC below 15 mm.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEMO VIDEO SECTION (Rubric P0) -->
+  <section class="video-section" id="demo-video">
+    <div class="video-card">
+      <div class="video-header">
+        <div>
+          <span class="step-tag">Project Walkthrough</span>
+          <h2>Watch the Demo (2:00)</h2>
+        </div>
+        <!-- Replace href="#" with your public YouTube link once uploaded -->
+        <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="video-link-btn">
+          Open on YouTube ↗
+        </a>
+      </div>
+      <p class="video-caption">
+        A 2-minute walkthrough covering our central question, interactive controls, the July 2024
+        NorCal fire spike (54,021 MW), summer column water-vapour dynamics, and key takeaways.
+      </p>
+      <div class="video-embed-placeholder">
+        <!-- Once uploaded to YouTube, replace this placeholder div with your iframe:
+        <iframe src="https://www.youtube.com/embed/YOUR_VIDEO_ID" title="DSC 106 Demo Video" frameborder="0" allowfullscreen></iframe>
+        -->
+        <p><strong>YouTube Embed Ready:</strong> Paste your unlisted/public YouTube embed URL here before Wednesday’s deadline.</p>
+      </div>
+    </div>
+  </section>
+
   <footer class="methodology-footer">
     <div class="footer-inner">
       <p>
-        <strong>Data &amp; Methodology:</strong> Processed 1,415 daily afternoon passes (21:00 UTC)
-        from <strong>NOAA GOES-18</strong> on AWS Open Data (<code>ABI-L2-LSTC</code> Land Surface Temp,
-        <code>ABI-L2-SSTF</code> Sea Surface Temp, <code>ABI-L2-TPWC</code> Total Precipitable Water,
-        and <code>ABI-L2-FDCC</code> Fire Radiative Power), filtered for high-confidence quality flags
+        <strong>Data &amp; Methodology:</strong> Processed 1,415 consecutive daily afternoon passes
+        (21:00 UTC / 2:00 PM PDT) from <strong>January 1, 2023 to November 15, 2026</strong> using
+        <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener noreferrer">NOAA GOES-18 on AWS Open Data</a>:
+        <a href="https://www.ncei.noaa.gov/products/satellite/goes-r-series-abi-land-surface-temperature" target="_blank" rel="noopener noreferrer"><code>ABI-L2-LSTC</code></a> (Land Surface Temp),
+        <a href="https://www.ncei.noaa.gov/products/satellite/goes-r-series-abi-sea-surface-temperature" target="_blank" rel="noopener noreferrer"><code>ABI-L2-SSTF</code></a> (Sea Surface Temp),
+        <a href="https://www.ncei.noaa.gov/products/satellite/goes-r-series-abi-total-precipitable-water" target="_blank" rel="noopener noreferrer"><code>ABI-L2-TPWC</code></a> (Total Precipitable Water), and
+        <a href="https://www.ncei.noaa.gov/products/satellite/goes-r-series-abi-fire-hot-spot-characterization" target="_blank" rel="noopener noreferrer"><code>ABI-L2-FDCC</code></a> (Fire Radiative Power)
         across 32°N–42°N, 126°W–114°W.
+      </p>
+      <p class="footer-caveats">
+        <strong>Smoothing, Missing Data &amp; Scope Caveats:</strong> All time-series lines display
+        <strong>7-day rolling means</strong> to bridge cloud-covered satellite passes, while the
+        Event Jump Pills and KPI fire readouts reflect unsmoothed daily observations (so pill dates
+        may sit 1–2 days offset from smoothed curve peaks). Coastal cloud cover leaves ocean SST
+        missing on 128 days in NorCal, 102 days in Central Coast, and 28 days for the statewide
+        land–sea gradient (rendered as gaps on charts and neutral grey on the map). Note that 2026
+        is a partial year ending November 15, 2026. View full source code and ETL scripts on
+        <a href="https://github.com/ctcrutchfield-stack/finalproject" target="_blank" rel="noopener noreferrer">GitHub</a>.
       </p>
     </div>
   </footer>

@@ -5,9 +5,12 @@ const state = {
   data: [],
   caStateFeature: null,
   events: [],
-  region: "ca",        // "ca" | "norcal" | "central" | "socal"
-  view: "gradient",    // "gradient" | "whiplash" | "wildfire" | "explorer"
-  activeIndex: 200,
+  region: "ca",             // "ca" | "norcal" | "central" | "socal"
+  view: "gradient",         // "gradient" | "whiplash" | "wildfire" | "explorer"
+  substep: "buffer",        // "buffer" | "stall" | "levels" | "volatility" | "quadrant" | "timeline"
+  whiplashMode: "levels",   // "levels" | "volatility"
+  explorerMode: "continuous", // "continuous" | "yoy"
+  activeIndex: 568,         // Defaults to 2024-07-22 peak heat dome
   isPlaying: false,
   timer: null,
   theme: "dark"
@@ -19,47 +22,47 @@ const REGION_ZONES = {
     // LAND SUB-REGIONS (clipped inside California state coastline)
     {
       type: "Feature",
-      properties: { id: "norcal", kind: "land", name: "NorCal Land (38°N–42°N)" },
+      properties: { id: "norcal", kind: "land", name: "NorCal Land (38°N–42°N)", labelPos: [-122.1, 40.3] },
       geometry: { type: "Polygon", coordinates: [[[-125.0, 42.0], [-119.5, 42.0], [-119.5, 38.0], [-125.0, 38.0], [-125.0, 42.0]]] }
     },
     {
       type: "Feature",
-      properties: { id: "central", kind: "land", name: "Central Coast & Valley (35°N–38°N)" },
+      properties: { id: "central", kind: "land", name: "Central Coast & Valley (35°N–38°N)", labelPos: [-120.2, 36.7] },
       geometry: { type: "Polygon", coordinates: [[[-124.0, 38.0], [-117.5, 38.0], [-117.5, 35.0], [-124.0, 35.0], [-124.0, 38.0]]] }
     },
     {
       type: "Feature",
-      properties: { id: "socal", kind: "land", name: "SoCal Land (32°N–35°N)" },
+      properties: { id: "socal", kind: "land", name: "SoCal Land (32°N–35°N)", labelPos: [-116.8, 33.8] },
       geometry: { type: "Polygon", coordinates: [[[-122.0, 35.0], [-114.0, 35.0], [-114.0, 32.0], [-122.0, 32.0], [-122.0, 35.0]]] }
     },
-    // OFFSHORE CALIFORNIA CURRENT ZONES
+    // OFFSHORE CALIFORNIA CURRENT ZONES (clipped cleanly outside CA land)
     {
       type: "Feature",
       properties: { id: "norcal", kind: "ocean", name: "NorCal Current (Offshore)" },
-      geometry: { type: "Polygon", coordinates: [[[-126.2, 42.0], [-124.2, 42.0], [-123.7, 39.5], [-123.0, 38.0], [-125.3, 38.0], [-126.2, 42.0]]] }
+      geometry: { type: "Polygon", coordinates: [[[-126.2, 42.0], [-123.5, 42.0], [-122.5, 38.0], [-125.3, 38.0], [-126.2, 42.0]]] }
     },
     {
       type: "Feature",
       properties: { id: "central", kind: "ocean", name: "Central Coast Ocean (Offshore)" },
-      geometry: { type: "Polygon", coordinates: [[[-125.3, 38.0], [-123.0, 38.0], [-122.4, 37.5], [-121.8, 36.4], [-120.6, 35.0], [-123.3, 35.0], [-125.3, 38.0]]] }
+      geometry: { type: "Polygon", coordinates: [[[-125.3, 38.0], [-122.0, 38.0], [-120.2, 35.0], [-123.3, 35.0], [-125.3, 38.0]]] }
     },
     {
       type: "Feature",
       properties: { id: "socal", kind: "ocean", name: "SoCal Bight Ocean (Offshore)" },
-      geometry: { type: "Polygon", coordinates: [[[-123.3, 35.0], [-120.6, 35.0], [-120.4, 34.4], [-118.4, 33.9], [-117.1, 32.5], [-120.3, 32.5], [-123.3, 35.0]]] }
+      geometry: { type: "Polygon", coordinates: [[[-123.3, 35.0], [-119.5, 35.0], [-116.8, 32.5], [-120.3, 32.5], [-123.3, 35.0]]] }
     }
   ]
 };
 
-// Color Scales
-const landColorScale = d3.scaleSequential(d3.interpolateYlOrRd).domain([10, 58]);
-const oceanColorScale = d3.scaleSequential(d3.interpolateYlGnBu).domain([23, 11]);
-const moistureColorScale = d3.scaleSequential(d3.interpolateGnBu).domain([5, 42]);
-const fireMapScale = d3.scaleSequential(d3.interpolateInferno).domain([0, 3500]);
+// Higher-contrast color scales for both Dark and Light modes
+const landColorScale = d3.scaleSequential(d3.interpolateYlOrRd).domain([5, 55]);
+const oceanColorScale = d3.scaleSequential(d3.interpolateYlGnBu).domain([22, 10]);
+const moistureColorScale = d3.scaleSequential(d3.interpolateGnBu).domain([5, 44]);
+const fireMapScale = d3.scaleSequential(d3.interpolateInferno).domain([10, 15000]);
 
 // Map SVG Setup
 const mapW = 265;
-const mapH = 385;
+const mapH = 395;
 const mapSvg = d3.select("#map-vis")
   .append("svg")
   .attr("viewBox", `0 0 ${mapW} ${mapH}`);
@@ -68,7 +71,7 @@ const defs = mapSvg.append("defs");
 const projection = d3.geoMercator()
   .center([-120.3, 37.2])
   .scale(1580)
-  .translate([mapW / 2 + 12, mapH / 2]);
+  .translate([mapW / 2 + 12, mapH / 2 - 4]);
 
 const geoPath = d3.geoPath().projection(projection);
 const mapOceanGroup = mapSvg.append("g").attr("class", "map-ocean");
@@ -78,9 +81,9 @@ const mapAnimGroup = mapSvg.append("g").attr("class", "map-animations");
 const mapLabelGroup = mapSvg.append("g").attr("class", "map-labels");
 
 // Main Chart SVG Setup
-const margin = { top: 28, right: 56, bottom: 38, left: 50 };
+const margin = { top: 32, right: 62, bottom: 42, left: 54 };
 const width = 620 - margin.left - margin.right;
-const height = 385 - margin.top - margin.bottom;
+const height = 395 - margin.top - margin.bottom;
 
 const svg = d3.select("#vis")
   .append("svg")
@@ -95,8 +98,9 @@ const cursorGroup = svg.append("g").attr("class", "cursor-layer");
 const xAxisGroup = svg.append("g").attr("class", "axis x-axis").attr("transform", `translate(0,${height})`);
 const yAxisLeftGroup = svg.append("g").attr("class", "axis y-axis-left");
 const yAxisRightGroup = svg.append("g").attr("class", "axis y-axis-right").attr("transform", `translate(${width},0)`);
-const legendGroup = svg.append("g").attr("class", "legend").attr("transform", "translate(6, -12)");
+const legendGroup = svg.append("g").attr("class", "legend").attr("transform", "translate(4, -14)");
 
+const chartCard = document.querySelector(".chart-card");
 const tooltip = d3.select("#tooltip");
 const parseDate = d3.timeParse("%Y-%m-%d");
 const formatDate = d3.timeFormat("%b %d, %Y");
@@ -117,6 +121,7 @@ Promise.all([
   d3.csv(CSV_PATH, d => ({
     date: parseDate(d.date),
     rawDate: d.date,
+    year: +d.date.slice(0, 4),
     ca_land: +d.ca_land_mean_c,
     ca_land_p95: +d.ca_land_p95_c,
     ca_ocean: +d.ca_ocean_mean_c,
@@ -151,10 +156,17 @@ Promise.all([
     clean.forEach((row, i) => { row[`${k}_smooth`] = smoothed[i]; });
   });
 
-  // Compute baseline thermal gradient departure (mean gradient ~18.5°C)
-  const baselineGrad = d3.mean(clean, d => d.gradient) || 18.5;
-  clean.forEach(row => {
+  // Compute departure from 2023-2026 mean gradient (16.0°C) + 7-day temperature swing
+  const baselineGrad = d3.mean(clean, d => d.gradient) || 16.0;
+  clean.forEach((row, idx) => {
     row.grad_anomaly = !isNaN(row.gradient_smooth) ? (row.gradient_smooth - baselineGrad) : NaN;
+    const prev7 = idx >= 7 ? clean[idx - 7] : null;
+    row.land_7d_swing = (prev7 && !isNaN(row.ca_land) && !isNaN(prev7.ca_land))
+      ? (row.ca_land - prev7.ca_land)
+      : NaN;
+    // Day of year index (1-366) for Year-over-Year comparison
+    const startOfYear = new Date(row.year, 0, 0);
+    row.doy = Math.floor((row.date - startOfYear) / (1000 * 60 * 60 * 24));
   });
 
   state.data = clean;
@@ -169,24 +181,28 @@ Promise.all([
 
   const slider = document.getElementById("date-slider");
   slider.max = clean.length - 1;
-  slider.value = Math.min(200, clean.length - 1);
-  state.activeIndex = +slider.value;
+  const defaultIdx = clean.findIndex(d => d.rawDate === "2024-07-22");
+  state.activeIndex = defaultIdx >= 0 ? defaultIdx : 200;
+  slider.value = state.activeIndex;
 
   initMap();
   setupInteractions();
+  updateSubmodeBar();
   renderAll();
   startOverlayAnimationLoop();
 });
 
 function detectExtremeEvents(data) {
   let maxHeatIdx = 0;
-  let maxMoistIdx = 0;
+  let maxVapourIdx = 0;
   let maxFireIdx = 0;
+  let maxSwingIdx = 0;
 
   data.forEach((d, i) => {
     if (!isNaN(d.ca_land_p95) && d.ca_land_p95 > (data[maxHeatIdx].ca_land_p95 || -999)) maxHeatIdx = i;
-    if (!isNaN(d.moisture_p95) && d.moisture_p95 > (data[maxMoistIdx].moisture_p95 || -999)) maxMoistIdx = i;
+    if (!isNaN(d.moisture_p95) && d.moisture_p95 > (data[maxVapourIdx].moisture_p95 || -999)) maxVapourIdx = i;
     if (!isNaN(d.ca_fire_frp) && d.ca_fire_frp > (data[maxFireIdx].ca_fire_frp || -999)) maxFireIdx = i;
+    if (!isNaN(d.land_7d_swing) && d.land_7d_swing > (data[maxSwingIdx].land_7d_swing || -999)) maxSwingIdx = i;
   });
 
   state.events = [
@@ -194,23 +210,37 @@ function detectExtremeEvents(data) {
       index: maxHeatIdx,
       date: data[maxHeatIdx].date,
       rawDate: data[maxHeatIdx].rawDate,
-      label: `🔥 Peak Heat Dome (${data[maxHeatIdx].rawDate})`,
+      label: `🔥 Peak Heat Dome (${data[maxHeatIdx].rawDate}: ${data[maxHeatIdx].ca_land_p95.toFixed(1)}°C p95)`,
+      shortLabel: `Peak Heat (${data[maxHeatIdx].rawDate})`,
       view: "gradient",
       color: "#ff5a36"
     },
     {
-      index: maxMoistIdx,
-      date: data[maxMoistIdx].date,
-      rawDate: data[maxMoistIdx].rawDate,
-      label: `🌧️ Peak Atmospheric River (${data[maxMoistIdx].rawDate})`,
+      index: maxSwingIdx,
+      date: data[maxSwingIdx].date,
+      rawDate: data[maxSwingIdx].rawDate,
+      label: `⚡ Fastest 7d Heat Surge (${data[maxSwingIdx].rawDate}: +${data[maxSwingIdx].land_7d_swing.toFixed(1)}°C)`,
+      shortLabel: `7d Surge (${data[maxSwingIdx].rawDate})`,
       view: "whiplash",
+      submode: "volatility",
+      color: "#38bdf8"
+    },
+    {
+      index: maxVapourIdx,
+      date: data[maxVapourIdx].date,
+      rawDate: data[maxVapourIdx].rawDate,
+      label: `💧 Peak Column Vapour (${data[maxVapourIdx].rawDate}: ${data[maxVapourIdx].moisture_p95.toFixed(1)} mm)`,
+      shortLabel: `Vapour Peak (${data[maxVapourIdx].rawDate})`,
+      view: "whiplash",
+      submode: "levels",
       color: "#10b981"
     },
     {
       index: maxFireIdx,
       date: data[maxFireIdx].date,
       rawDate: data[maxFireIdx].rawDate,
-      label: `💥 Peak Wildfire Outbreak (${data[maxFireIdx].rawDate})`,
+      label: `💥 Peak Wildfire Outbreak (${data[maxFireIdx].rawDate}: ${Math.round(data[maxFireIdx].ca_fire_frp).toLocaleString()} MW)`,
+      shortLabel: `Peak Fire (${data[maxFireIdx].rawDate})`,
       view: "wildfire",
       color: "#f59e0b"
     }
@@ -227,16 +257,33 @@ function buildEventJumpButtons() {
         if (state.isPlaying) togglePlayback();
         state.activeIndex = ev.index;
         state.view = ev.view;
+        if (ev.submode) state.whiplashMode = ev.submode;
         d3.selectAll("#view-pills .pill").classed("active", function () {
           return this.dataset.view === ev.view;
         });
+        updateSubmodeBar();
         renderAll();
       });
   });
 }
 
+function positionTooltipNearCursor(event, htmlContent) {
+  const [px, py] = d3.pointer(event, chartCard);
+  const cardW = chartCard.clientWidth;
+  const cardH = chartCard.clientHeight;
+  const left = Math.min(cardW - 250, Math.max(12, px + 16));
+  const top = Math.min(cardH - 125, Math.max(12, py - 24));
+
+  tooltip
+    .classed("hidden", false)
+    .style("left", `${left}px`)
+    .style("top", `${top}px`)
+    .html(htmlContent);
+}
+
 function initMap() {
   if (state.caStateFeature) {
+    // Clip land bands strictly inside California state coastline
     defs.append("clipPath")
       .attr("id", "ca-state-clip")
       .append("path")
@@ -244,6 +291,12 @@ function initMap() {
       .attr("d", geoPath);
 
     mapLandGroup.attr("clip-path", "url(#ca-state-clip)");
+
+    // Mask ocean bands so they never bleed inside California land
+    const oceanMask = defs.append("mask").attr("id", "ocean-outside-ca");
+    oceanMask.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "white");
+    oceanMask.append("path").datum(state.caStateFeature).attr("d", geoPath).attr("fill", "black");
+    mapOceanGroup.attr("mask", "url(#ocean-outside-ca)");
   }
 
   const oceanFeatures = REGION_ZONES.features.filter(f => f.properties.kind === "ocean");
@@ -255,7 +308,7 @@ function initMap() {
     .append("path")
     .attr("class", "region-shape ocean-shape")
     .attr("d", geoPath)
-    .attr("stroke", "#2a2a2a")
+    .attr("stroke", "#475569")
     .attr("stroke-width", 0.8)
     .on("click", handleMapClick)
     .on("mousemove", handleMapHover)
@@ -267,8 +320,8 @@ function initMap() {
     .append("path")
     .attr("class", "region-shape land-shape")
     .attr("d", geoPath)
-    .attr("stroke", "rgba(255,255,255,0.22)")
-    .attr("stroke-width", 0.7)
+    .attr("stroke", "rgba(128,128,128,0.4)")
+    .attr("stroke-width", 0.8)
     .on("click", handleMapClick)
     .on("mousemove", handleMapHover)
     .on("mouseleave", () => tooltip.classed("hidden", true));
@@ -279,24 +332,53 @@ function initMap() {
       .attr("d", geoPath)
       .attr("fill", "none")
       .attr("stroke", "#ffffff")
-      .attr("stroke-width", 1.35)
+      .attr("stroke-width", 1.5)
       .attr("pointer-events", "none");
   }
+
+  // Direct Region Labels on California Map
+  const regionLabels = [
+    { text: "NorCal", coords: [-122.3, 40.3] },
+    { text: "Central", coords: [-120.4, 36.7] },
+    { text: "SoCal", coords: [-116.8, 33.8] }
+  ];
+
+  regionLabels.forEach(rl => {
+    const pt = projection(rl.coords);
+    mapLabelGroup.append("text")
+      .attr("class", "map-region-text")
+      .attr("x", pt[0])
+      .attr("y", pt[1])
+      .attr("text-anchor", "middle")
+      .attr("font-size", "11px")
+      .attr("font-weight", "700")
+      .attr("pointer-events", "none")
+      .text(rl.text);
+  });
 
   mapLabelGroup.append("text")
     .attr("x", 10)
     .attr("y", 18)
     .attr("class", "map-caption")
-    .attr("font-size", "11px")
+    .attr("font-size", "11.5px")
     .attr("font-weight", "700")
     .text("California & Current");
 
+  // Map Legend at Bottom
+  mapLabelGroup.append("circle").attr("cx", 14).attr("cy", mapH - 22).attr("r", 4).attr("fill", "#f59e0b");
   mapLabelGroup.append("text")
+    .attr("class", "map-legend-text")
+    .attr("x", 24)
+    .attr("y", mapH - 18)
+    .attr("font-size", "10.5px")
+    .text("Pulsing dot = active fire (>15 MW)");
+
+  mapLabelGroup.append("text")
+    .attr("class", "map-legend-text")
     .attr("x", 10)
-    .attr("y", mapH - 10)
-    .attr("font-size", "10px")
-    .attr("fill", "#7a7a7a")
-    .text("Click any region to isolate");
+    .attr("y", mapH - 5)
+    .attr("font-size", "10.5px")
+    .text("Click any region to filter charts");
 }
 
 function handleMapClick(event, feature) {
@@ -313,17 +395,12 @@ function handleMapHover(event, feature) {
   const val = feature.properties.kind === "land" ? d[`${reg}_land_smooth`] : d[`${reg}_ocean_smooth`];
   const fireMw = d[`${reg}_fire_frp`] || 0;
 
-  tooltip
-    .classed("hidden", false)
-    .style("left", "20px")
-    .style("top", "155px")
-    .html(`
-      <strong>${feature.properties.name}</strong><br/>
-      Date: ${d.rawDate}<br/>
-      ${feature.properties.kind === "land" ? "Land Temp" : "Ocean Temp"}: <strong>${isNaN(val) ? "N/A" : val.toFixed(1) + "°C"}</strong><br/>
-      Regional Fire Power: <span style="color:#f59e0b">${fireMw.toFixed(0)} MW</span><br/>
-      <em>Click region to filter charts</em>
-    `);
+  positionTooltipNearCursor(event, `
+    <strong>${feature.properties.name}</strong><br/>
+    Date: ${d.rawDate}<br/>
+    ${feature.properties.kind === "land" ? "Land Mean (7d)" : "Ocean Mean (7d)"}: <strong>${isNaN(val) ? "Missing (Cloud)" : val.toFixed(1) + "°C"}</strong><br/>
+    Regional Fire Power: <span style="color:#f59e0b">${Math.round(fireMw).toLocaleString()} MW</span>
+  `);
 }
 
 function getSeriesKeys() {
@@ -343,11 +420,18 @@ function updateKPIs(d) {
   const moistVal = d.moisture_p95;
   const fireVal = d[fireKey] || 0;
 
-  document.getElementById("kpi-land").textContent = isNaN(landVal) ? "--" : `${landVal.toFixed(1)}°C`;
-  document.getElementById("kpi-ocean").textContent = isNaN(oceanVal) ? "--" : `${oceanVal.toFixed(1)}°C`;
-  document.getElementById("kpi-grad").textContent = isNaN(gradVal) ? "--" : `${gradVal.toFixed(1)}°C`;
-  document.getElementById("kpi-moist").textContent = isNaN(moistVal) ? "--" : `${moistVal.toFixed(1)} mm`;
-  document.getElementById("kpi-fire").textContent = `${fireVal.toFixed(0)} MW`;
+  const regNames = { ca: "CA", norcal: "NorCal", central: "Central", socal: "SoCal" };
+  const rLabel = regNames[state.region] || "CA";
+
+  document.getElementById("kpi-land-label").textContent = `${rLabel} Land (7d)`;
+  document.getElementById("kpi-ocean-label").textContent = `${rLabel} Ocean (7d)`;
+  document.getElementById("kpi-fire-label").textContent = `${rLabel} Fire Power`;
+
+  document.getElementById("kpi-land").textContent = isNaN(landVal) ? "N/A" : `${landVal.toFixed(1)}°C`;
+  document.getElementById("kpi-ocean").textContent = isNaN(oceanVal) ? "N/A" : `${oceanVal.toFixed(1)}°C`;
+  document.getElementById("kpi-grad").textContent = isNaN(gradVal) ? "N/A" : `${gradVal.toFixed(1)}°C`;
+  document.getElementById("kpi-moist").textContent = isNaN(moistVal) ? "N/A" : `${moistVal.toFixed(1)} mm`;
+  document.getElementById("kpi-fire").textContent = `${Math.round(fireVal).toLocaleString()} MW`;
 }
 
 function updateMap() {
@@ -359,29 +443,40 @@ function updateMap() {
   updateKPIs(d);
 
   const isLight = state.theme === "light";
-  mapLabelGroup.select(".map-caption").attr("fill", isLight ? "#111318" : "#f5f5f5");
-  mapOutlineGroup.select("path").attr("stroke", isLight ? "#111318" : "#ffffff");
+  mapLabelGroup.select(".map-caption").attr("fill", isLight ? "#0f172a" : "#f5f5f5");
+  mapLabelGroup.selectAll(".map-legend-text").attr("fill", isLight ? "#475569" : "#8a8a8a");
+  mapLabelGroup.selectAll(".map-region-text")
+    .attr("fill", isLight ? "#0f172a" : "#ffffff")
+    .attr("stroke", isLight ? "rgba(255,255,255,0.75)" : "rgba(0,0,0,0.75)")
+    .attr("stroke-width", 2.5)
+    .attr("paint-order", "stroke");
+
+  mapOutlineGroup.select("path")
+    .attr("stroke", isLight ? "#0f172a" : "#ffffff")
+    .attr("stroke-width", isLight ? 1.8 : 1.4);
+
+  const missingFill = isLight ? "#cbd5e1" : "#222222";
 
   mapSvg.selectAll(".region-shape")
-    .attr("opacity", f => (state.region === "ca" || state.region === f.properties.id) ? 1 : 0.22)
+    .attr("opacity", f => (state.region === "ca" || state.region === f.properties.id) ? 1 : 0.25)
     .attr("fill", f => {
       const reg = f.properties.id;
       if (state.view === "whiplash") {
         const m = d.moisture_p95_smooth || d.moisture_mean_smooth || 12;
         return f.properties.kind === "ocean"
           ? moistureColorScale(m)
-          : (isNaN(d[`${reg}_land_smooth`]) ? "#222222" : landColorScale(d[`${reg}_land_smooth`]));
+          : (isNaN(d[`${reg}_land_smooth`]) ? missingFill : landColorScale(d[`${reg}_land_smooth`]));
       }
       if (state.view === "wildfire" && f.properties.kind === "land") {
         const frp = d[`${reg}_fire_frp`] || 0;
-        return frp > 20 ? fireMapScale(Math.min(3500, frp)) : (isLight ? "#e5e7eb" : "#181818");
+        return frp > 15 ? fireMapScale(Math.min(15000, frp)) : (isLight ? "#e2e8f0" : "#181818");
       }
       if (f.properties.kind === "land") {
         const t = d[`${reg}_land_smooth`];
-        return isNaN(t) ? "#222222" : landColorScale(t);
+        return isNaN(t) ? missingFill : landColorScale(t);
       } else {
         const t = d[`${reg}_ocean_smooth`];
-        return isNaN(t) ? "#161616" : oceanColorScale(t);
+        return isNaN(t) ? missingFill : oceanColorScale(t);
       }
     });
 }
@@ -396,15 +491,14 @@ function startOverlayAnimationLoop() {
 
     if (d) {
       if (state.view === "gradient") {
-        // Chapter 01 Animation: Onshore Coastal Breeze Flow
-        const grad = d.gradient || 20;
-        const speedFactor = Math.max(0.5, Math.min(2.6, grad / 18));
+        const grad = d.gradient || 16;
+        const speedFactor = Math.max(0.5, Math.min(2.6, grad / 16));
         const shift = ((phase * speedFactor * 8) % 24);
 
         const breezeLinks = [
-          { ocean: [-124.9, 40.2], land: [-121.6, 40.2] },
-          { ocean: [-123.5, 36.8], land: [-120.2, 36.8] },
-          { ocean: [-120.6, 33.8], land: [-117.2, 33.8] }
+          { ocean: [-124.8, 40.2], land: [-121.6, 40.2] },
+          { ocean: [-123.3, 36.8], land: [-120.2, 36.8] },
+          { ocean: [-120.2, 33.8], land: [-117.2, 33.8] }
         ];
 
         breezeLinks.forEach(pair => {
@@ -413,22 +507,21 @@ function startOverlayAnimationLoop() {
           mapAnimGroup.append("line")
             .attr("x1", p1[0]).attr("y1", p1[1])
             .attr("x2", p2[0]).attr("y2", p2[1])
-            .attr("stroke", "#38bdf8")
+            .attr("stroke", state.theme === "light" ? "#0369a1" : "#38bdf8")
             .attr("stroke-width", 2.3)
             .attr("stroke-dasharray", "6,6")
             .attr("stroke-dashoffset", -shift)
             .attr("opacity", 0.9);
         });
       } else if (state.view === "whiplash") {
-        // Chapter 02 Animation: Sweeping Atmospheric River Moisture Plumes
         const moist = d.moisture_p95_smooth || 15;
-        const isAR = moist >= 28;
-        const dashOffset = -((phase * (isAR ? 22 : 9)) % 30);
+        const isHighVapour = moist >= 30;
+        const dashOffset = -((phase * (isHighVapour ? 20 : 9)) % 30);
 
         const plumes = [
-          [[-126.5, 41.2], [-123.5, 40.6], [-120.2, 39.8]],
-          [[-125.8, 38.2], [-122.4, 37.5], [-119.0, 36.6]],
-          [[-124.0, 35.0], [-120.0, 34.3], [-116.5, 33.5]]
+          [[-126.2, 41.2], [-123.5, 40.6], [-120.2, 39.8]],
+          [[-125.5, 38.2], [-122.4, 37.5], [-119.0, 36.6]],
+          [[-123.6, 35.0], [-120.0, 34.3], [-116.5, 33.5]]
         ];
 
         const plumeGenerator = d3.line()
@@ -440,43 +533,43 @@ function startOverlayAnimationLoop() {
           mapAnimGroup.append("path")
             .attr("d", plumeGenerator(coords))
             .attr("fill", "none")
-            .attr("stroke", isAR ? "#10b981" : "#38bdf8")
-            .attr("stroke-width", isAR ? 4.2 : 1.7)
+            .attr("stroke", isHighVapour ? "#10b981" : "#38bdf8")
+            .attr("stroke-width", isHighVapour ? 4 : 1.7)
             .attr("stroke-linecap", "round")
             .attr("stroke-dasharray", "12,8")
             .attr("stroke-dashoffset", dashOffset)
-            .attr("opacity", isAR ? 0.95 : 0.45);
-        });
-      } else if (state.view === "wildfire" || state.view === "explorer") {
-        // Chapter 03/04 Animation: Active Wildfire Flare Beacons scaled by Regional FRP
-        const fireZones = [
-          { coords: [-121.6, 39.9], frp: d.norcal_fire_frp || 0 },
-          { coords: [-119.8, 36.7], frp: d.central_fire_frp || 0 },
-          { coords: [-117.3, 34.1], frp: d.socal_fire_frp || 0 }
-        ];
-
-        fireZones.forEach(zone => {
-          if (zone.frp > 15) {
-            const pt = projection(zone.coords);
-            const maxR = Math.min(34, 8 + Math.sqrt(zone.frp) * 0.45);
-            const r = 4 + ((phase * 12) % maxR);
-            const op = Math.max(0, 0.9 - (r / maxR));
-
-            mapAnimGroup.append("circle")
-              .attr("cx", pt[0]).attr("cy", pt[1])
-              .attr("r", 4.5)
-              .attr("fill", "#f59e0b");
-
-            mapAnimGroup.append("circle")
-              .attr("cx", pt[0]).attr("cy", pt[1])
-              .attr("r", r)
-              .attr("fill", "none")
-              .attr("stroke", "#ff5a36")
-              .attr("stroke-width", 2)
-              .attr("opacity", op);
-          }
+            .attr("opacity", isHighVapour ? 0.92 : 0.45);
         });
       }
+
+      // Active Fire Beacons ONLY appear when regional fire power > 15 MW on the selected date
+      const fireZones = [
+        { coords: [-121.6, 39.9], frp: d.norcal_fire_frp || 0 },
+        { coords: [-119.8, 36.7], frp: d.central_fire_frp || 0 },
+        { coords: [-117.3, 34.1], frp: d.socal_fire_frp || 0 }
+      ];
+
+      fireZones.forEach(zone => {
+        if (zone.frp > 15) {
+          const pt = projection(zone.coords);
+          const maxR = Math.min(34, 8 + Math.sqrt(zone.frp) * 0.22);
+          const r = 4 + ((phase * 11) % maxR);
+          const op = Math.max(0, 0.9 - (r / maxR));
+
+          mapAnimGroup.append("circle")
+            .attr("cx", pt[0]).attr("cy", pt[1])
+            .attr("r", 4.5)
+            .attr("fill", "#f59e0b");
+
+          mapAnimGroup.append("circle")
+            .attr("cx", pt[0]).attr("cy", pt[1])
+            .attr("r", r)
+            .attr("fill", "none")
+            .attr("stroke", "#ff5a36")
+            .attr("stroke-width", 2)
+            .attr("opacity", op);
+        }
+      });
     }
 
     animFrameId = requestAnimationFrame(tick);
@@ -486,9 +579,84 @@ function startOverlayAnimationLoop() {
   animFrameId = requestAnimationFrame(tick);
 }
 
+function updateSubmodeBar() {
+  const bar = d3.select("#submode-bar");
+  bar.html("");
+
+  if (state.view === "whiplash") {
+    bar.classed("hidden", false);
+    bar.append("span").style("font-weight", "600").text("Chapter 02 View:");
+    [
+      { id: "levels", label: "Seasonal Levels (Heat vs. TPWC)" },
+      { id: "volatility", label: "7-Day Volatility Swing (±°C / Week)" }
+    ].forEach(opt => {
+      bar.append("button")
+        .attr("class", `submode-btn ${state.whiplashMode === opt.id ? "active" : ""}`)
+        .text(opt.label)
+        .on("click", () => {
+          state.whiplashMode = opt.id;
+          updateSubmodeBar();
+          renderChart();
+        });
+    });
+  } else if (state.view === "explorer") {
+    bar.classed("hidden", false);
+    bar.append("span").style("font-weight", "600").text("Chapter 04 Comparison:");
+    [
+      { id: "continuous", label: "Continuous 2023–2026 Timeline" },
+      { id: "yoy", label: "Year-over-Year Overlay (2023 Baseline vs. 2024–2026)" }
+    ].forEach(opt => {
+      bar.append("button")
+        .attr("class", `submode-btn ${state.explorerMode === opt.id ? "active" : ""}`)
+        .text(opt.label)
+        .on("click", () => {
+          state.explorerMode = opt.id;
+          updateSubmodeBar();
+          renderChart();
+        });
+    });
+  } else {
+    bar.classed("hidden", true);
+  }
+}
+
 function renderAll() {
   updateMap();
   renderChart();
+}
+
+function drawDatedCallout(xPos, yPos, title, subtitle, color, alignRight = false) {
+  const g = annotationGroup.append("g").attr("transform", `translate(${xPos}, ${yPos})`);
+  const boxW = 195;
+  const boxH = 34;
+  const xOffset = alignRight ? -boxW - 6 : 6;
+  const bgFill = state.theme === "light" ? "rgba(255,255,255,0.94)" : "rgba(10,10,10,0.92)";
+
+  g.append("circle").attr("r", 4).attr("fill", color);
+  g.append("rect")
+    .attr("x", xOffset)
+    .attr("y", -16)
+    .attr("width", boxW)
+    .attr("height", boxH)
+    .attr("rx", 5)
+    .attr("fill", bgFill)
+    .attr("stroke", color)
+    .attr("stroke-width", 1);
+
+  g.append("text")
+    .attr("x", xOffset + 7)
+    .attr("y", -3)
+    .attr("fill", color)
+    .attr("font-size", "11px")
+    .attr("font-weight", "700")
+    .text(title);
+
+  g.append("text")
+    .attr("x", xOffset + 7)
+    .attr("y", 11)
+    .attr("fill", state.theme === "light" ? "#1e293b" : "#d4d4d4")
+    .attr("font-size", "10.5px")
+    .text(subtitle);
 }
 
 function renderChart() {
@@ -501,8 +669,8 @@ function renderChart() {
   cursorGroup.selectAll("*").remove();
 
   const isLight = state.theme === "light";
-  const textColor = isLight ? "#3c424d" : "#b8b8b8";
-  const mutedColor = isLight ? "#68707e" : "#7a7a7a";
+  const textColor = isLight ? "#1e293b" : "#d4d4d4";
+  const mutedColor = isLight ? "#475569" : "#8a8a8a";
   const { landKey, oceanKey, fireKey } = getSeriesKeys();
 
   xScaleGlobal = d3.scaleTime()
@@ -510,28 +678,25 @@ function renderChart() {
     .range([0, width]);
 
   // =========================================================================
-  // CHAPTER 01: DIVERGING COASTAL BALANCE ANOMALY CHART
+  // CHAPTER 01: DIVERGING COASTAL BALANCE ANOMALY (FIXED DOMAIN [-30, 22])
   // =========================================================================
   if (state.view === "gradient") {
-    d3.select("#chart-title h3").text("Chapter 01 · Coastal Thermal Balance Departure (°C vs. Normal)");
+    d3.select("#chart-title h3").text("Chapter 01 · Departure from 2023–2026 Mean Land–Sea Gradient (16.0°C)");
     yAxisRightGroup.style("opacity", 0);
-
     xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
 
-    const yAnom = d3.scaleLinear().domain([-18, 18]).range([height, 0]);
+    const yAnom = d3.scaleLinear().domain([-30, 22]).range([height, 0]);
     yAxisLeftGroup.call(d3.axisLeft(yAnom).ticks(7).tickFormat(d => (d > 0 ? `+${d}°C` : `${d}°C`)));
     gridGroup.call(d3.axisLeft(yAnom).ticks(7).tickSize(-width).tickFormat(""));
 
     const zeroY = yAnom(0);
 
-    // Above zero = Inland Heat Overpowering Buffer (Orange/Red)
     const areaAbove = d3.area()
       .defined(d => !isNaN(d.grad_anomaly))
       .x(d => xScaleGlobal(d.date))
       .y0(zeroY)
       .y1(d => yAnom(Math.max(0, d.grad_anomaly)));
 
-    // Below zero = Strong Cold Marine Cooling (Sky Blue)
     const areaBelow = d3.area()
       .defined(d => !isNaN(d.grad_anomaly))
       .x(d => xScaleGlobal(d.date))
@@ -549,114 +714,168 @@ function renderChart() {
     plotGroup.append("path")
       .datum(data)
       .attr("fill", "none")
-      .attr("stroke", isLight ? "#111318" : "#f5f5f5")
+      .attr("stroke", isLight ? "#0f172a" : "#f5f5f5")
       .attr("stroke-width", 1.7)
       .attr("d", line);
 
-    // Center Normal Equilibrium Line
     plotGroup.append("line")
       .attr("x1", 0).attr("x2", width)
       .attr("y1", zeroY).attr("y2", zeroY)
       .attr("stroke", mutedColor)
-      .attr("stroke-width", 1.2);
-
-    plotGroup.append("text")
-      .attr("x", 8).attr("y", yAnom(13))
-      .attr("fill", "#ff5a36").attr("font-size", "10px").attr("font-weight", "600")
-      .text("▲ Extreme Inland Heat Surge (Marine Buffer Stalled)");
-
-    plotGroup.append("text")
-      .attr("x", 8).attr("y", yAnom(-14))
-      .attr("fill", "#38bdf8").attr("font-size", "10px").attr("font-weight", "600")
-      .text("▼ Strong Coastal Upwelling & Fog Cooling");
-
-    attachTimelineHover(data, landKey, oceanKey, fireKey);
-  }
-
-  // =========================================================================
-  // CHAPTER 02: MIRRORED BUTTERFLY WHIPLASH SPINE (HEAT UP / MOISTURE DOWN)
-  // =========================================================================
-  else if (state.view === "whiplash") {
-    d3.select("#chart-title h3").text("Chapter 02 · Hydroclimate Whiplash: Heat Domes (Up) vs. Atmospheric Rivers (Down)");
-    yAxisRightGroup.style("opacity", 1);
-
-    xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
-
-    const midY = height / 2;
-    // Top half: Land Heat (0 to 65°C)
-    const yTopHeat = d3.scaleLinear().domain([0, 65]).range([midY, 0]);
-    // Bottom half: Atmospheric Moisture inverted (0 to 45mm)
-    const yBotMoist = d3.scaleLinear().domain([0, 45]).range([midY, height]);
-
-    yAxisLeftGroup.call(d3.axisLeft(yTopHeat).ticks(4).tickFormat(d => `${d}°C`));
-    yAxisRightGroup.call(d3.axisRight(yBotMoist).ticks(4).tickFormat(d => `${d}mm`));
-    gridGroup.call(d3.axisLeft(yTopHeat).ticks(4).tickSize(-width).tickFormat(""));
-
-    // Top Heat Area
-    const heatArea = d3.area()
-      .defined(d => !isNaN(d[landKey]))
-      .x(d => xScaleGlobal(d.date))
-      .y0(midY)
-      .y1(d => yTopHeat(d[landKey]));
-
-    plotGroup.append("path").datum(data).attr("fill", "rgba(255, 90, 54, 0.42)").attr("d", heatArea);
-
-    // Bottom Inverted Moisture Bars
-    const barW = Math.max(1.3, width / data.length);
-    plotGroup.selectAll(".whiplash-moist")
-      .data(data.filter(d => !isNaN(d.moisture_p95)))
-      .enter()
-      .append("rect")
-      .attr("x", d => xScaleGlobal(d.date))
-      .attr("y", midY)
-      .attr("width", barW)
-      .attr("height", d => yBotMoist(d.moisture_p95) - midY)
-      .attr("fill", d => d.moisture_p95 >= 30 ? "#10b981" : "rgba(16, 185, 129, 0.35)");
-
-    // Center Spine
-    plotGroup.append("line")
-      .attr("x1", 0).attr("x2", width)
-      .attr("y1", midY).attr("y2", midY)
-      .attr("stroke", isLight ? "#111318" : "#ffffff")
       .attr("stroke-width", 1.3);
 
-    // Atmospheric River Threshold Line (30mm)
-    plotGroup.append("line")
-      .attr("x1", 0).attr("x2", width)
-      .attr("y1", yBotMoist(30)).attr("y2", yBotMoist(30))
-      .attr("stroke", "#10b981").attr("stroke-dasharray", "4,4");
-
-    plotGroup.append("text")
-      .attr("x", 8).attr("y", yBotMoist(30) - 5)
-      .attr("fill", "#10b981").attr("font-size", "10px").attr("font-weight", "600")
-      .text("▼ Atmospheric River Flood Threshold (≥30 mm)");
+    // Dated Annotation for July 22, 2024 Peak Heat Dome
+    const heatEv = data.find(d => d.rawDate === "2024-07-22");
+    if (heatEv && !isNaN(heatEv.grad_anomaly)) {
+      drawDatedCallout(
+        xScaleGlobal(heatEv.date),
+        yAnom(heatEv.grad_anomaly),
+        "Jul 22, 2024 · Peak Heat Dome",
+        "Land p95 hit 64.1°C; buffer stalled",
+        "#ff5a36",
+        false
+      );
+    }
 
     drawLegend([
-      { color: "#ff5a36", text: "Inland Heat Spike (°C)" },
-      { color: "#10b981", text: "Atmospheric Moisture Plume (mm)" }
+      { color: "#ff5a36", text: "Above 16.0°C Mean (Inland Heat Dominance)" },
+      { color: "#38bdf8", text: "Below 16.0°C Mean (Marine Cooling)" }
     ], textColor);
 
     attachTimelineHover(data, landKey, oceanKey, fireKey);
   }
 
   // =========================================================================
-  // CHAPTER 03: 2D WILDFIRE TINDERBOX QUADRANT (HEAT x DRYNESS x FIRE POWER)
+  // CHAPTER 02: WHIPLASH LEVELS OR 7-DAY VOLATILITY SWING
+  // =========================================================================
+  else if (state.view === "whiplash") {
+    xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
+
+    if (state.whiplashMode === "volatility") {
+      d3.select("#chart-title h3").text("Chapter 02b · Week-to-Week Volatility: 7-Day Land Temp Swing (±°C)");
+      yAxisRightGroup.style("opacity", 0);
+
+      const ySwing = d3.scaleLinear().domain([-28, 32]).range([height, 0]);
+      yAxisLeftGroup.call(d3.axisLeft(ySwing).ticks(7).tickFormat(d => (d > 0 ? `+${d}°C` : `${d}°C`)));
+      gridGroup.call(d3.axisLeft(ySwing).ticks(7).tickSize(-width).tickFormat(""));
+
+      const zeroY = ySwing(0);
+      const barW = Math.max(1.4, width / data.length);
+
+      plotGroup.selectAll(".swing-bar")
+        .data(data.filter(d => !isNaN(d.land_7d_swing)))
+        .enter()
+        .append("rect")
+        .attr("x", d => xScaleGlobal(d.date))
+        .attr("y", d => d.land_7d_swing >= 0 ? ySwing(d.land_7d_swing) : zeroY)
+        .attr("width", barW)
+        .attr("height", d => Math.abs(ySwing(d.land_7d_swing) - zeroY))
+        .attr("fill", d => d.land_7d_swing >= 0 ? "#ff5a36" : "#38bdf8")
+        .attr("opacity", 0.85);
+
+      plotGroup.append("line")
+        .attr("x1", 0).attr("x2", width)
+        .attr("y1", zeroY).attr("y2", zeroY)
+        .attr("stroke", mutedColor);
+
+      const swingEv = data.find(d => d.rawDate === "2026-02-27");
+      if (swingEv && !isNaN(swingEv.land_7d_swing)) {
+        drawDatedCallout(
+          xScaleGlobal(swingEv.date),
+          ySwing(swingEv.land_7d_swing),
+          "Feb 27, 2026 · +27.6°C in 7 Days",
+          "7× typical weekly change (~4°C)",
+          "#ff5a36",
+          true
+        );
+      }
+
+      drawLegend([
+        { color: "#ff5a36", text: "7-Day Warming Surge (+°C)" },
+        { color: "#38bdf8", text: "7-Day Cooling Drop (−°C)" }
+      ], textColor);
+    } else {
+      d3.select("#chart-title h3").text("Chapter 02a · Land Mean Heat (°C) vs. Column Water Vapour (TPWC, mm)");
+      yAxisRightGroup.style("opacity", 1);
+
+      const midY = height / 2;
+      const yTopHeat = d3.scaleLinear().domain([0, 60]).range([midY, 0]);
+      const yBotMoist = d3.scaleLinear().domain([0, 48]).range([midY, height]);
+
+      yAxisLeftGroup.call(d3.axisLeft(yTopHeat).ticks(4).tickFormat(d => `${d}°C`));
+      yAxisRightGroup.call(d3.axisRight(yBotMoist).ticks(4).tickFormat(d => `${d}mm`));
+      gridGroup.call(d3.axisLeft(yTopHeat).ticks(4).tickSize(-width).tickFormat(""));
+
+      const heatArea = d3.area()
+        .defined(d => !isNaN(d[landKey]))
+        .x(d => xScaleGlobal(d.date))
+        .y0(midY)
+        .y1(d => yTopHeat(d[landKey]));
+
+      plotGroup.append("path").datum(data).attr("fill", "rgba(255, 90, 54, 0.42)").attr("d", heatArea);
+
+      const barW = Math.max(1.3, width / data.length);
+      plotGroup.selectAll(".whiplash-moist")
+        .data(data.filter(d => !isNaN(d.moisture_p95)))
+        .enter()
+        .append("rect")
+        .attr("x", d => xScaleGlobal(d.date))
+        .attr("y", midY)
+        .attr("width", barW)
+        .attr("height", d => yBotMoist(d.moisture_p95) - midY)
+        .attr("fill", d => d.moisture_p95 >= 30 ? "#10b981" : "rgba(16, 185, 129, 0.35)");
+
+      plotGroup.append("line")
+        .attr("x1", 0).attr("x2", width)
+        .attr("y1", midY).attr("y2", midY)
+        .attr("stroke", isLight ? "#0f172a" : "#ffffff")
+        .attr("stroke-width", 1.3);
+
+      const vapEv = data.find(d => d.rawDate === "2026-07-21");
+      if (vapEv && !isNaN(vapEv.moisture_p95)) {
+        drawDatedCallout(
+          xScaleGlobal(vapEv.date),
+          yBotMoist(vapEv.moisture_p95) - 24,
+          "Jul 21, 2026 · 44.4 mm TPWC",
+          "Record summer water vapour peak",
+          "#10b981",
+          true
+        );
+      }
+
+      drawLegend([
+        { color: "#ff5a36", text: "Land Mean Temp (°C, max 52.1°C)" },
+        { color: "#10b981", text: "Column Water Vapour p95 (mm, bright ≥30mm)" }
+      ], textColor);
+    }
+
+    attachTimelineHover(data, landKey, oceanKey, fireKey);
+  }
+
+  // =========================================================================
+  // CHAPTER 03: 2D WILDFIRE TINDERBOX QUADRANT (TRUE 54,021 MW SCALE)
   // =========================================================================
   else if (state.view === "wildfire") {
-    d3.select("#chart-title h3").text("Chapter 03 · The Wildfire Tinderbox: Land Heat × Atmospheric Dryness × Fire Power");
+    d3.select("#chart-title h3").text("Chapter 03 · Wildfire Danger Quadrant: Land Heat × Dryness × True Fire Power (MW)");
     yAxisRightGroup.style("opacity", 0);
 
-    // X-Axis: Land Surface Temp (10°C to 62°C)
-    const xHeat = d3.scaleLinear().domain([10, 62]).range([0, width]);
-    // Y-Axis: Atmospheric Moisture inverted so TOP = BONE DRY (0mm) and BOTTOM = WET (42mm)
+    const xHeat = d3.scaleLinear().domain([0, 56]).range([0, width]);
     const yDry = d3.scaleLinear().domain([42, 0]).range([height, 0]);
-    const rFire = d3.scaleSqrt().domain([0, 4000]).range([2.2, 20]);
+    const rFire = d3.scaleSqrt().domain([0, 55000]).range([2.3, 28]);
 
     xAxisGroup.call(d3.axisBottom(xHeat).ticks(7).tickFormat(d => `${d}°C`));
     yAxisLeftGroup.call(d3.axisLeft(yDry).ticks(6).tickFormat(d => `${d}mm`));
     gridGroup.call(d3.axisLeft(yDry).ticks(6).tickSize(-width).tickFormat(""));
 
-    // Highlight Top-Right Extreme Danger Quadrant (>42°C & <15mm Moisture)
+    // Y-axis clarity label ("Top = Drier")
+    plotGroup.append("text")
+      .attr("x", 6)
+      .attr("y", 14)
+      .attr("fill", mutedColor)
+      .attr("font-size", "11px")
+      .attr("font-weight", "600")
+      .text("▲ Drier Air (<15 mm TPWC)");
+
     const dangerX = xHeat(42);
     const dangerY = yDry(15);
     plotGroup.append("rect")
@@ -664,52 +883,64 @@ function renderChart() {
       .attr("y", 0)
       .attr("width", width - dangerX)
       .attr("height", dangerY)
-      .attr("fill", "rgba(245, 158, 11, 0.11)")
-      .attr("stroke", "rgba(245, 158, 11, 0.45)")
+      .attr("fill", "rgba(245, 158, 11, 0.12)")
+      .attr("stroke", "#f59e0b")
       .attr("stroke-dasharray", "4,4");
 
     plotGroup.append("text")
       .attr("x", dangerX + 8)
       .attr("y", 16)
       .attr("fill", "#f59e0b")
-      .attr("font-size", "10px")
+      .attr("font-size", "11px")
       .attr("font-weight", "700")
-      .text("EXTREME FIRE DANGER ZONE (Hot + Bone Dry)");
+      .text("DANGER QUADRANT (n = 211 days)");
 
-    // Plot daily points (non-fire days subtle, active fire days bright & sized by MW)
+    plotGroup.append("text")
+      .attr("x", dangerX + 8)
+      .attr("y", 30)
+      .attr("fill", textColor)
+      .attr("font-size", "10.5px")
+      .text("63% had fire >10 MW · 40% of total MW");
+
     const validDays = data.filter(d => !isNaN(d[landKey]) && !isNaN(d.moisture_mean));
+    // Sort so largest fire bubbles render cleanly with stroke
+    const sortedDays = [...validDays].sort((a, b) => (a[fireKey] || 0) - (b[fireKey] || 0));
 
     plotGroup.selectAll(".fire-dot")
-      .data(validDays)
+      .data(sortedDays)
       .enter()
       .append("circle")
       .attr("cx", d => xHeat(d[landKey]))
       .attr("cy", d => yDry(d.moisture_mean))
-      .attr("r", d => (d[fireKey] || 0) > 10 ? rFire(d[fireKey]) : 2.1)
-      .attr("fill", d => (d[fireKey] || 0) > 10 ? "#f59e0b" : (isLight ? "#cbd5e1" : "#262626"))
+      .attr("r", d => (d[fireKey] || 0) > 10 ? rFire(d[fireKey]) : 2.2)
+      .attr("fill", d => (d[fireKey] || 0) > 10 ? "rgba(245, 158, 11, 0.65)" : (isLight ? "#cbd5e1" : "#262626"))
       .attr("stroke", d => (d[fireKey] || 0) > 10 ? "#ff5a36" : "none")
       .attr("stroke-width", 1.1)
-      .attr("opacity", d => (d[fireKey] || 0) > 10 ? 0.85 : 0.45)
       .on("mousemove", (event, d) => {
-        const idx = data.indexOf(d);
-        if (idx >= 0) {
-          state.activeIndex = idx;
-          updateMap();
-        }
-        tooltip
-          .classed("hidden", false)
-          .style("right", "24px")
-          .style("top", "175px")
-          .html(`
-            <strong>${formatDate(d.date)}</strong><br/>
-            Land Surface Temp: <span style="color:#ff5a36">${d[landKey].toFixed(1)}°C</span><br/>
-            Atmospheric Moisture: <span style="color:#10b981">${d.moisture_mean.toFixed(1)} mm</span><br/>
-            Active Fire Power: <strong style="color:#f59e0b">${(d[fireKey] || 0).toFixed(0)} MW</strong>
-          `);
+        // Hover shows tooltip ONLY — does not jump activeIndex
+        positionTooltipNearCursor(event, `
+          <strong>${formatDate(d.date)}</strong><br/>
+          Land Mean (7d): <span style="color:#ff5a36">${d[landKey].toFixed(1)}°C</span><br/>
+          Mean Water Vapour: <span style="color:#10b981">${d.moisture_mean.toFixed(1)} mm</span><br/>
+          Active Fire Power: <strong style="color:#f59e0b">${Math.round(d[fireKey] || 0).toLocaleString()} MW</strong>
+        `);
       })
       .on("mouseleave", () => tooltip.classed("hidden", true));
 
-    // Active scrubbed day highlight ring in scatter plot
+    // Dated Callout for July 25, 2024 Record Fire Outbreak (54,021 MW)
+    const peakFireDay = data.find(d => d.rawDate === "2024-07-25");
+    if (peakFireDay && !isNaN(peakFireDay[landKey]) && !isNaN(peakFireDay.moisture_mean)) {
+      drawDatedCallout(
+        xHeat(peakFireDay[landKey]),
+        yDry(peakFireDay.moisture_mean),
+        "Jul 25, 2024 · 54,021 MW",
+        "Largest fire day in record (44 pixels)",
+        "#f59e0b",
+        true
+      );
+    }
+
+    // Active scrubbed day highlight ring
     const cur = data[state.activeIndex];
     if (cur && !isNaN(cur[landKey]) && !isNaN(cur.moisture_mean)) {
       cursorGroup.append("circle")
@@ -717,76 +948,136 @@ function renderChart() {
         .attr("cy", yDry(cur.moisture_mean))
         .attr("r", 8)
         .attr("fill", "none")
-        .attr("stroke", isLight ? "#111318" : "#ffffff")
+        .attr("stroke", isLight ? "#0f172a" : "#ffffff")
         .attr("stroke-width", 2);
     }
 
     drawLegend([
-      { color: "#f59e0b", text: "Active Wildfire Day (Size = Fire Power MW)" },
-      { color: isLight ? "#cbd5e1" : "#333333", text: "No Major Fire" }
+      { color: "#f59e0b", text: "Active Fire Day (Area = True MW up to 54,021 MW)" },
+      { color: isLight ? "#cbd5e1" : "#333333", text: "No Major Fire (≤10 MW)" }
     ], textColor);
   }
 
   // =========================================================================
-  // CHAPTER 04: FULL 4-YEAR MULTI-METRIC EXPLORER WITH FIRE SPIKES
+  // CHAPTER 04: FULL 4-YEAR EXPLORER OR YEAR-OVER-YEAR COMPARISON
   // =========================================================================
   else {
-    d3.select("#chart-title h3").text("Chapter 04 · Full 4-Year Diagnostic: Land Heat, Ocean Buffer & Wildfire Spikes");
-    yAxisRightGroup.style("opacity", 1);
+    if (state.explorerMode === "yoy") {
+      d3.select("#chart-title h3").text("Chapter 04 · Year-over-Year Comparison: 2023 Quiet Baseline vs. 2024–2026");
+      yAxisRightGroup.style("opacity", 0);
 
-    xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
+      const xDoy = d3.scaleLinear().domain([1, 366]).range([0, width]);
+      const monthTicks = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      xAxisGroup.call(d3.axisBottom(xDoy).tickValues(monthTicks).tickFormat((d, i) => monthNames[i]));
 
-    const yTemp = d3.scaleLinear().domain([0, 65]).range([height, 0]);
-    const yFire = d3.scaleLinear().domain([0, 4000]).range([height, height * 0.45]);
+      const yTemp = d3.scaleLinear().domain([0, 56]).range([height, 0]);
+      yAxisLeftGroup.call(d3.axisLeft(yTemp).ticks(6).tickFormat(d => `${d}°C`));
+      gridGroup.call(d3.axisLeft(yTemp).ticks(6).tickSize(-width).tickFormat(""));
 
-    yAxisLeftGroup.call(d3.axisLeft(yTemp).ticks(6).tickFormat(d => `${d}°C`));
-    yAxisRightGroup.call(d3.axisRight(yFire).ticks(4).tickFormat(d => `${d}MW`));
-    gridGroup.call(d3.axisLeft(yTemp).ticks(6).tickSize(-width).tickFormat(""));
+      const yearColors = {
+        2023: "#38bdf8", // Quiet baseline
+        2024: "#ff5a36", // Peak fire year
+        2025: "#f59e0b",
+        2026: "#10b981"  // Partial through Nov 15
+      };
 
-    // Wildfire Radiative Power Spikes at Bottom
-    const barW = Math.max(1.5, width / data.length);
-    plotGroup.selectAll(".fire-bar")
-      .data(data.filter(d => (d[fireKey] || 0) > 10))
-      .enter()
-      .append("rect")
-      .attr("x", d => xScaleGlobal(d.date))
-      .attr("y", d => yFire(Math.min(4000, d[fireKey])))
-      .attr("width", barW)
-      .attr("height", d => height - yFire(Math.min(4000, d[fireKey])))
-      .attr("fill", "#f59e0b")
-      .attr("opacity", 0.85);
+      [2023, 2024, 2025, 2026].forEach(yr => {
+        const yrData = data.filter(d => d.year === yr && !isNaN(d[landKey]));
+        const line = d3.line().x(d => xDoy(d.doy)).y(d => yTemp(d[landKey]));
+        plotGroup.append("path")
+          .datum(yrData)
+          .attr("fill", "none")
+          .attr("stroke", yearColors[yr])
+          .attr("stroke-width", yr === 2023 || yr === 2024 ? 2.3 : 1.6)
+          .attr("opacity", yr === 2026 ? 0.85 : 0.95)
+          .attr("d", line);
+      });
 
-    const landLine = d3.line()
-      .defined(d => !isNaN(d[landKey]))
-      .x(d => xScaleGlobal(d.date))
-      .y(d => yTemp(d[landKey]));
+      drawDatedCallout(
+        xDoy(18),
+        yTemp(18.2),
+        "Warm Januaries (2025–2026)",
+        "18.2°C vs. 6.8°C in Jan 2023",
+        "#f59e0b",
+        false
+      );
 
-    const oceanLine = d3.line()
-      .defined(d => !isNaN(d[oceanKey]))
-      .x(d => xScaleGlobal(d.date))
-      .y(d => yTemp(d[oceanKey]));
+      drawLegend([
+        { color: "#38bdf8", text: "2023 Baseline (42k MW)" },
+        { color: "#ff5a36", text: "2024 Peak (353k MW)" },
+        { color: "#f59e0b", text: "2025 (312k MW)" },
+        { color: "#10b981", text: "2026 (to Nov 15)" }
+      ], textColor);
+    } else {
+      d3.select("#chart-title h3").text("Chapter 04 · Full 4-Year Diagnostic: Land Heat, Ocean Buffer & True Wildfire Power");
+      yAxisRightGroup.style("opacity", 1);
+      xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
 
-    plotGroup.append("path")
-      .datum(data)
-      .attr("fill", "none")
-      .attr("stroke", "#ff5a36")
-      .attr("stroke-width", 2.1)
-      .attr("d", landLine);
+      const yTemp = d3.scaleLinear().domain([0, 60]).range([height, 0]);
+      // Square-root scale up to true max 55,000 MW so both moderate fires and 54,021 MW peak are visible
+      const yFire = d3.scaleSqrt().domain([0, 55000]).range([height, height * 0.28]);
 
-    plotGroup.append("path")
-      .datum(data)
-      .attr("fill", "none")
-      .attr("stroke", "#38bdf8")
-      .attr("stroke-width", 2.1)
-      .attr("d", oceanLine);
+      yAxisLeftGroup.call(d3.axisLeft(yTemp).ticks(6).tickFormat(d => `${d}°C`));
+      yAxisRightGroup.call(d3.axisRight(yFire).tickValues([1000, 10000, 30000, 54000]).tickFormat(d => `${d / 1000}k MW`));
+      gridGroup.call(d3.axisLeft(yTemp).ticks(6).tickSize(-width).tickFormat(""));
 
-    drawLegend([
-      { color: "#ff5a36", text: "Land Temp" },
-      { color: "#38bdf8", text: "Ocean Temp" },
-      { color: "#f59e0b", text: "Wildfire Power (MW)" }
-    ], textColor);
+      const barW = Math.max(1.8, width / data.length);
+      plotGroup.selectAll(".fire-bar")
+        .data(data.filter(d => (d[fireKey] || 0) > 10))
+        .enter()
+        .append("rect")
+        .attr("x", d => xScaleGlobal(d.date))
+        .attr("y", d => yFire(d[fireKey]))
+        .attr("width", barW)
+        .attr("height", d => height - yFire(d[fireKey]))
+        .attr("fill", "#f59e0b")
+        .attr("opacity", 0.88);
 
-    attachTimelineHover(data, landKey, oceanKey, fireKey);
+      const landLine = d3.line()
+        .defined(d => !isNaN(d[landKey]))
+        .x(d => xScaleGlobal(d.date))
+        .y(d => yTemp(d[landKey]));
+
+      const oceanLine = d3.line()
+        .defined(d => !isNaN(d[oceanKey]))
+        .x(d => xScaleGlobal(d.date))
+        .y(d => yTemp(d[oceanKey]));
+
+      plotGroup.append("path")
+        .datum(data)
+        .attr("fill", "none")
+        .attr("stroke", "#ff5a36")
+        .attr("stroke-width", 2.1)
+        .attr("d", landLine);
+
+      plotGroup.append("path")
+        .datum(data)
+        .attr("fill", "none")
+        .attr("stroke", "#38bdf8")
+        .attr("stroke-width", 2.1)
+        .attr("d", oceanLine);
+
+      const peakFireDay = data.find(d => d.rawDate === "2024-07-25");
+      if (peakFireDay) {
+        drawDatedCallout(
+          xScaleGlobal(peakFireDay.date),
+          yFire(peakFireDay[fireKey] || 54021),
+          "Jul 25, 2024 · 54,021 MW",
+          "Record daily fire power (sqrt scale)",
+          "#f59e0b",
+          false
+        );
+      }
+
+      drawLegend([
+        { color: "#ff5a36", text: "Land Mean (7d)" },
+        { color: "#38bdf8", text: "Ocean Mean (7d)" },
+        { color: "#f59e0b", text: "Daily Fire Power (MW, sqrt scale)" }
+      ], textColor);
+
+      attachTimelineHover(data, landKey, oceanKey, fireKey);
+    }
   }
 
   updateTimelineCursor();
@@ -799,35 +1090,28 @@ function attachTimelineHover(data, landKey, oceanKey, fireKey) {
     .attr("height", height)
     .attr("fill", "transparent")
     .on("mousemove", (event) => {
+      // Hover displays tooltip ONLY without overwriting state.activeIndex
       const [mx] = d3.pointer(event);
       const hoveredDate = xScaleGlobal.invert(mx);
       const idx = Math.min(data.length - 1, Math.max(0, bisect(data, hoveredDate)));
-      state.activeIndex = idx;
-      updateMap();
-      updateTimelineCursor();
-
       const d = data[idx];
       const landVal = d[landKey];
       const oceanVal = d[oceanKey];
       const fireVal = d[fireKey] || 0;
 
-      tooltip
-        .classed("hidden", false)
-        .style("right", "24px")
-        .style("top", "175px")
-        .html(`
-          <strong>${formatDate(d.date)}</strong><br/>
-          Land Temp: <span style="color:#ff5a36">${isNaN(landVal) ? "N/A" : landVal.toFixed(1) + "°C"}</span><br/>
-          Ocean Temp: <span style="color:#38bdf8">${isNaN(oceanVal) ? "N/A" : oceanVal.toFixed(1) + "°C"}</span><br/>
-          Moisture (p95): <span style="color:#10b981">${isNaN(d.moisture_p95) ? "N/A" : d.moisture_p95.toFixed(1) + " mm"}</span><br/>
-          Fire Power: <strong style="color:#f59e0b">${fireVal.toFixed(0)} MW</strong>
-        `);
+      positionTooltipNearCursor(event, `
+        <strong>${formatDate(d.date)}</strong><br/>
+        Land Mean (7d): <span style="color:#ff5a36">${isNaN(landVal) ? "Missing" : landVal.toFixed(1) + "°C"}</span><br/>
+        Ocean Mean (7d): <span style="color:#38bdf8">${isNaN(oceanVal) ? "Missing" : oceanVal.toFixed(1) + "°C"}</span><br/>
+        Moisture p95 (TPWC): <span style="color:#10b981">${isNaN(d.moisture_p95) ? "Missing" : d.moisture_p95.toFixed(1) + " mm"}</span><br/>
+        Daily Fire Power: <strong style="color:#f59e0b">${Math.round(fireVal).toLocaleString()} MW</strong>
+      `);
     })
     .on("mouseleave", () => tooltip.classed("hidden", true));
 }
 
 function updateTimelineCursor() {
-  if (state.view === "wildfire") return; // Scatter plot draws its own highlight ring
+  if (state.view === "wildfire" || (state.view === "explorer" && state.explorerMode === "yoy")) return;
   cursorGroup.selectAll("*").remove();
   const d = state.data[state.activeIndex];
   if (!d || !xScaleGlobal) return;
@@ -836,8 +1120,8 @@ function updateTimelineCursor() {
   cursorGroup.append("line")
     .attr("x1", cx).attr("x2", cx)
     .attr("y1", 0).attr("y2", height)
-    .attr("stroke", state.theme === "light" ? "#111318" : "#ffffff")
-    .attr("stroke-width", 1.5)
+    .attr("stroke", state.theme === "light" ? "#0f172a" : "#ffffff")
+    .attr("stroke-width", 1.6)
     .attr("stroke-dasharray", "3,3");
 }
 
@@ -845,32 +1129,43 @@ function drawLegend(items, textColor) {
   let offset = 0;
   items.forEach(item => {
     const g = legendGroup.append("g").attr("transform", `translate(${offset}, 0)`);
-    g.append("rect").attr("width", 10).attr("height", 10).attr("rx", 2).attr("fill", item.color);
+    g.append("rect").attr("width", 11).attr("height", 11).attr("rx", 2).attr("fill", item.color);
     g.append("text")
-      .attr("x", 15)
-      .attr("y", 9)
+      .attr("x", 16)
+      .attr("y", 9.5)
       .attr("fill", textColor)
-      .attr("font-size", "10.5px")
+      .attr("font-size", "11.5px")
+      .attr("font-weight", "500")
       .text(item.text);
-    offset += item.text.length * 6.2 + 28;
+    offset += item.text.length * 6.4 + 28;
   });
 }
 
 function togglePlayback() {
   const btn = document.getElementById("play-btn");
+  const loopBadge = document.getElementById("loop-badge");
+
   if (state.isPlaying) {
     clearInterval(state.timer);
     state.isPlaying = false;
     btn.textContent = "▶ Play";
+    loopBadge.classList.add("hidden");
   } else {
     state.isPlaying = true;
     btn.textContent = "⏸ Pause";
+    // Slower, smoother playback: 1 day every 165ms (~6 days/sec)
     state.timer = setInterval(() => {
-      state.activeIndex = (state.activeIndex + 2) % state.data.length;
+      if (state.activeIndex + 1 >= state.data.length) {
+        state.activeIndex = 0;
+        loopBadge.classList.remove("hidden");
+      } else {
+        state.activeIndex += 1;
+        if (state.activeIndex > 15) loopBadge.classList.add("hidden");
+      }
       updateMap();
       if (state.view === "wildfire") renderChart();
       else updateTimelineCursor();
-    }, 65);
+    }, 165);
   }
 }
 
@@ -901,6 +1196,7 @@ function setupInteractions() {
     d3.selectAll("#view-pills .pill").classed("active", false);
     d3.select(this).classed("active", true);
     state.view = this.dataset.view;
+    updateSubmodeBar();
     renderAll();
   });
 
@@ -912,16 +1208,23 @@ function setupInteractions() {
         entry.target.classList.add("is-active");
 
         const targetView = entry.target.dataset.view;
+        const targetSubstep = entry.target.dataset.substep;
+
         if (targetView) {
           state.view = targetView;
+          if (targetSubstep === "levels" || targetSubstep === "volatility") {
+            state.whiplashMode = targetSubstep;
+          }
           d3.selectAll("#view-pills .pill").classed("active", function () {
             return this.dataset.view === targetView;
           });
+          // Preserves state.activeIndex while updating view
+          updateSubmodeBar();
           renderAll();
         }
       }
     });
-  }, { rootMargin: "-35% 0px -45% 0px", threshold: 0.1 });
+  }, { rootMargin: "-30% 0px -45% 0px", threshold: 0.1 });
 
   steps.forEach(step => observer.observe(step));
 }
