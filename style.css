@@ -64,7 +64,7 @@ body {
   -webkit-backdrop-filter: blur(10px);
   opacity: 1;
   visibility: visible;
-  transition: opacity 1.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.8s ease;
+  transition: opacity 1.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 4.2s ease;
 }
 
 .fog-curtain.is-cleared {
