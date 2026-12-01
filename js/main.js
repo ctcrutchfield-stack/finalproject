@@ -45,11 +45,17 @@ function applyThemePreference(pref) {
   if (state.data.length) renderAll();
 }
 
-// Apply Auto theme immediately on script load
 applyThemePreference("auto");
 systemDarkQuery.addEventListener("change", () => {
   if (state.themePreference === "auto") applyThemePreference("auto");
 });
+
+// Safe numeric parser so blank cells become NaN rather than 0
+function parseNum(val) {
+  if (val === undefined || val === null || String(val).trim() === "") return NaN;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : NaN;
+}
 
 const REGION_ZONES = {
   type: "FeatureCollection",
@@ -57,17 +63,17 @@ const REGION_ZONES = {
     // LAND SUB-REGIONS (clipped inside California state coastline)
     {
       type: "Feature",
-      properties: { id: "norcal", kind: "land", name: "NorCal Land (38°N–42°N)", labelPos: [-122.1, 40.3] },
+      properties: { id: "norcal", kind: "land", name: "NorCal Land (38°N–42°N)" },
       geometry: { type: "Polygon", coordinates: [[[-125.0, 42.0], [-119.5, 42.0], [-119.5, 38.0], [-125.0, 38.0], [-125.0, 42.0]]] }
     },
     {
       type: "Feature",
-      properties: { id: "central", kind: "land", name: "Central Coast & Valley (35°N–38°N)", labelPos: [-120.2, 36.7] },
+      properties: { id: "central", kind: "land", name: "Central Coast & Valley (35°N–38°N)" },
       geometry: { type: "Polygon", coordinates: [[[-124.0, 38.0], [-117.5, 38.0], [-117.5, 35.0], [-124.0, 35.0], [-124.0, 38.0]]] }
     },
     {
       type: "Feature",
-      properties: { id: "socal", kind: "land", name: "SoCal Land (32°N–35°N)", labelPos: [-116.8, 33.8] },
+      properties: { id: "socal", kind: "land", name: "SoCal Land (32°N–35°N)" },
       geometry: { type: "Polygon", coordinates: [[[-122.0, 35.0], [-114.0, 35.0], [-114.0, 32.0], [-122.0, 32.0], [-122.0, 35.0]]] }
     },
     // OFFSHORE CALIFORNIA CURRENT ZONES (masked cleanly outside CA land)
@@ -89,7 +95,6 @@ const REGION_ZONES = {
   ]
 };
 
-// Higher-contrast color scales for both Dark and Light modes
 const landColorScale = d3.scaleSequential(d3.interpolateYlOrRd).domain([5, 55]);
 const oceanColorScale = d3.scaleSequential(d3.interpolateYlGnBu).domain([22, 10]);
 const moistureColorScale = d3.scaleSequential(d3.interpolateGnBu).domain([5, 44]);
@@ -100,7 +105,11 @@ const mapW = 265;
 const mapH = 395;
 const mapSvg = d3.select("#map-vis")
   .append("svg")
-  .attr("viewBox", `0 0 ${mapW} ${mapH}`);
+  .attr("viewBox", `0 0 ${mapW} ${mapH}`)
+  .attr("width", "100%")
+  .attr("height", "100%")
+  .style("max-height", "395px")
+  .style("display", "block");
 
 const defs = mapSvg.append("defs");
 const projection = d3.geoMercator()
@@ -157,25 +166,25 @@ Promise.all([
     date: parseDate(d.date),
     rawDate: d.date,
     year: +d.date.slice(0, 4),
-    ca_land: +d.ca_land_mean_c,
-    ca_land_p95: +d.ca_land_p95_c,
-    ca_ocean: +d.ca_ocean_mean_c,
-    ca_ocean_p95: +d.ca_ocean_p95_c,
-    gradient: +d.land_sea_gradient_c,
-    norcal_land: +d.norcal_land_c,
-    norcal_ocean: +d.norcal_ocean_c,
-    central_land: +d.central_land_c,
-    central_ocean: +d.central_ocean_c,
-    socal_land: +d.socal_land_c,
-    socal_ocean: +d.socal_ocean_c,
-    moisture_mean: +d.ca_moisture_mean_mm,
-    moisture_p95: +d.ca_moisture_p95_mm,
-    high_moisture_pct: +d.ca_high_moisture_pct,
-    ca_fire_pixels: +(d.ca_fire_pixels || 0),
-    ca_fire_frp: +(d.ca_fire_frp_mw || 0),
-    norcal_fire_frp: +(d.norcal_fire_frp_mw || 0),
-    central_fire_frp: +(d.central_fire_frp_mw || 0),
-    socal_fire_frp: +(d.socal_fire_frp_mw || 0)
+    ca_land: parseNum(d.ca_land_mean_c),
+    ca_land_p95: parseNum(d.ca_land_p95_c),
+    ca_ocean: parseNum(d.ca_ocean_mean_c),
+    ca_ocean_p95: parseNum(d.ca_ocean_p95_c),
+    gradient: parseNum(d.land_sea_gradient_c),
+    norcal_land: parseNum(d.norcal_land_c),
+    norcal_ocean: parseNum(d.norcal_ocean_c),
+    central_land: parseNum(d.central_land_c),
+    central_ocean: parseNum(d.central_ocean_c),
+    socal_land: parseNum(d.socal_land_c),
+    socal_ocean: parseNum(d.socal_ocean_c),
+    moisture_mean: parseNum(d.ca_moisture_mean_mm),
+    moisture_p95: parseNum(d.ca_moisture_p95_mm),
+    high_moisture_pct: parseNum(d.ca_high_moisture_pct),
+    ca_fire_pixels: parseNum(d.ca_fire_pixels) || 0,
+    ca_fire_frp: parseNum(d.ca_fire_frp_mw) || 0,
+    norcal_fire_frp: parseNum(d.norcal_fire_frp_mw) || 0,
+    central_fire_frp: parseNum(d.central_fire_frp_mw) || 0,
+    socal_fire_frp: parseNum(d.socal_fire_frp_mw) || 0
   })),
   d3.json(US_ATLAS_URL).catch(() => null)
 ]).then(([raw, usAtlas]) => {
@@ -191,7 +200,6 @@ Promise.all([
     clean.forEach((row, i) => { row[`${k}_smooth`] = smoothed[i]; });
   });
 
-  // Compute departure from 2023-2026 mean gradient (16.0°C) + 7-day temperature swing
   const baselineGrad = d3.mean(clean, d => d.gradient) || 16.0;
   clean.forEach((row, idx) => {
     row.grad_anomaly = !isNaN(row.gradient_smooth) ? (row.gradient_smooth - baselineGrad) : NaN;
@@ -298,8 +306,6 @@ function buildEventJumpButtons() {
 }
 
 function positionTooltipNearCursor(event, htmlContent) {
-  // In Chapter 03 (Fire Quadrant), dock the tooltip in the empty bottom-right
-  // corner (cool & wet zone) so it never blocks dense bubbles in the upper-right
   if (state.view === "wildfire") {
     tooltip
       .classed("hidden", false)
@@ -423,7 +429,9 @@ function initMap() {
 
 function handleMapClick(event, feature) {
   const clickedRegion = feature.properties.id;
+  const preservedIdx = state.activeIndex;
   state.region = state.region === clickedRegion ? "ca" : clickedRegion;
+  state.activeIndex = preservedIdx;
   document.getElementById("region-select").value = state.region;
   renderAll();
 }
@@ -558,10 +566,11 @@ function startOverlayAnimationLoop() {
         const isHighVapour = moist >= 30;
         const dashOffset = -((phase * (isHighVapour ? 20 : 9)) % 30);
 
+        // Offshore moisture plumes confined cleanly to the ocean approach
         const plumes = [
-          [[-126.2, 41.2], [-123.5, 40.6], [-120.2, 39.8]],
-          [[-125.5, 38.2], [-122.4, 37.5], [-119.0, 36.6]],
-          [[-123.6, 35.0], [-120.0, 34.3], [-116.5, 33.5]]
+          [[-126.2, 41.0], [-125.1, 40.6], [-124.2, 40.2]],
+          [[-125.3, 38.0], [-124.0, 37.5], [-122.7, 36.9]],
+          [[-123.2, 34.8], [-121.6, 34.3], [-120.0, 33.8]]
         ];
 
         const plumeGenerator = d3.line()
@@ -574,15 +583,14 @@ function startOverlayAnimationLoop() {
             .attr("d", plumeGenerator(coords))
             .attr("fill", "none")
             .attr("stroke", isHighVapour ? "#10b981" : "#38bdf8")
-            .attr("stroke-width", isHighVapour ? 4 : 1.7)
+            .attr("stroke-width", isHighVapour ? 3.8 : 1.7)
             .attr("stroke-linecap", "round")
-            .attr("stroke-dasharray", "12,8")
+            .attr("stroke-dasharray", "10,7")
             .attr("stroke-dashoffset", dashOffset)
-            .attr("opacity", isHighVapour ? 0.92 : 0.45);
+            .attr("opacity", isHighVapour ? 0.92 : 0.5);
         });
       }
 
-      // Active Fire Beacons ONLY appear when regional fire power > 15 MW on the selected date
       const fireZones = [
         { coords: [-121.6, 39.9], frp: d.norcal_fire_frp || 0 },
         { coords: [-119.8, 36.7], frp: d.central_fire_frp || 0 },
@@ -794,7 +802,11 @@ function renderChart() {
       d3.select("#chart-title h3").text("Chapter 02b · Week-to-Week Volatility: 7-Day Land Temp Swing (±°C)");
       yAxisRightGroup.style("opacity", 0);
 
-      const ySwing = d3.scaleLinear().domain([-28, 32]).range([height, 0]);
+      const swingExtent = d3.extent(data, d => d.land_7d_swing);
+      const minSwing = Math.floor((swingExtent[0] || -28) / 5) * 5 - 5;
+      const maxSwing = Math.ceil((swingExtent[1] || 30) / 5) * 5 + 5;
+
+      const ySwing = d3.scaleLinear().domain([minSwing, maxSwing]).range([height, 0]);
       yAxisLeftGroup.call(d3.axisLeft(ySwing).ticks(7).tickFormat(d => (d > 0 ? `+${d}°C` : `${d}°C`)));
       gridGroup.call(d3.axisLeft(ySwing).ticks(7).tickSize(-width).tickFormat(""));
 
@@ -926,19 +938,21 @@ function renderChart() {
       .attr("stroke-dasharray", "4,4");
 
     plotGroup.append("text")
-      .attr("x", dangerX + 8)
+      .attr("x", width - 8)
       .attr("y", 16)
+      .attr("text-anchor", "end")
       .attr("fill", "#f59e0b")
-      .attr("font-size", "11px")
+      .attr("font-size", "10.5px")
       .attr("font-weight", "700")
-      .text("DANGER QUADRANT (n = 211 days)");
+      .text("DANGER QUADRANT (211 days)");
 
     plotGroup.append("text")
-      .attr("x", dangerX + 8)
+      .attr("x", width - 8)
       .attr("y", 30)
+      .attr("text-anchor", "end")
       .attr("fill", textColor)
-      .attr("font-size", "10.5px")
-      .text("63% had fire >10 MW · 40% of total MW");
+      .attr("font-size", "10px")
+      .text("63% w/ fire · 40% of total MW");
 
     const validDays = data.filter(d => !isNaN(d[landKey]) && !isNaN(d.moisture_mean));
     const sortedDays = [...validDays].sort((a, b) => (a[fireKey] || 0) - (b[fireKey] || 0));
@@ -1017,8 +1031,12 @@ function renderChart() {
       };
 
       [2023, 2024, 2025, 2026].forEach(yr => {
-        const yrData = data.filter(d => d.year === yr && !isNaN(d[landKey]));
-        const line = d3.line().x(d => xDoy(d.doy)).y(d => yTemp(d[landKey]));
+        const yrData = data.filter(d => d.year === yr);
+        const line = d3.line()
+          .defined(d => !isNaN(d[landKey]) && d[landKey] > 0)
+          .x(d => xDoy(d.doy))
+          .y(d => yTemp(d[landKey]));
+
         plotGroup.append("path")
           .datum(yrData)
           .attr("fill", "none")
@@ -1049,7 +1067,6 @@ function renderChart() {
       xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
 
       const yTemp = d3.scaleLinear().domain([0, 60]).range([height, 0]);
-      // Proportional square-root scale matching Chapter 03 bubble scaling up to 55,000 MW
       const yFire = d3.scaleSqrt().domain([0, 55000]).range([height, height * 0.25]);
 
       yAxisLeftGroup.call(d3.axisLeft(yTemp).ticks(6).tickFormat(d => `${d}°C`));
@@ -1237,14 +1254,18 @@ function setupInteractions() {
   });
 
   d3.select("#region-select").on("change", function () {
+    const preservedIdx = state.activeIndex;
     state.region = this.value;
+    state.activeIndex = preservedIdx;
     renderAll();
   });
 
   d3.selectAll("#view-pills .pill").on("click", function () {
+    const preservedIdx = state.activeIndex;
     d3.selectAll("#view-pills .pill").classed("active", false);
     d3.select(this).classed("active", true);
     state.view = this.dataset.view;
+    state.activeIndex = preservedIdx;
     updateSubmodeBar();
     renderAll();
   });
@@ -1260,10 +1281,12 @@ function setupInteractions() {
         const targetSubstep = entry.target.dataset.substep;
 
         if (targetView) {
+          const preservedIdx = state.activeIndex;
           state.view = targetView;
           if (targetSubstep === "levels" || targetSubstep === "volatility") {
             state.whiplashMode = targetSubstep;
           }
+          state.activeIndex = preservedIdx;
           d3.selectAll("#view-pills .pill").classed("active", function () {
             return this.dataset.view === targetView;
           });
