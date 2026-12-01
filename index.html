@@ -3,99 +3,140 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>California's Thermal Whiplash | DSC 106 Prototype</title>
+  <title>California's Thermal Whiplash &amp; Wildfire Risk | NOAA GOES-18</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 </head>
 <body>
   <header class="hero">
     <div class="hero-inner">
       <div class="hero-top-bar">
-        <p class="kicker">NOAA GOES-18 Satellite Observations · 2023–2026</p>
+        <p class="kicker">NOAA GOES-18 Geostationary Satellite · 2023–2026</p>
         <button id="theme-toggle" class="theme-btn" aria-label="Toggle Light/Dark Theme">
           <span id="theme-icon">☀️</span>
           <span id="theme-label">Light Mode</span>
         </button>
       </div>
-      <h1>California's Coastal Engine &amp; Climate Instability</h1>
+      <h1>California's Coastal Engine, Hydroclimate Whiplash &amp; Wildfire Risk</h1>
       <p class="subtitle">
-        Tracking 1,415 days of inland surface heat, cold California Current upwelling,
-        and atmospheric river moisture plumes across the Golden State.
+        California's ecosystems depend on predictable seasons—cool coastal fog in summer and
+        steady winter rain. Four years of GOES-18 satellite telemetry reveal how violent swings
+        between atmospheric rivers and extreme heat domes turn wet-season growth into explosive wildfire fuel.
       </p>
+
+      <!-- Quick Event Jump Pills -->
+      <div class="event-jump-bar" id="event-jump-bar">
+        <span class="jump-label">Jump to Satellite Event:</span>
+      </div>
     </div>
   </header>
 
   <main class="scrolly-container">
-    <!-- Left Column: Narrative Steps -->
+    <!-- Left Column: Narrative Story Chapters -->
     <section class="narrative-column">
       <article class="step is-active" data-view="gradient">
-        <span class="step-tag">01 · The Coastal Engine</span>
-        <h2>A State Balanced on a Thermal Cliff</h2>
+        <span class="step-tag">Chapter 01 · The Coastal Engine</span>
+        <h2>When California's Natural Air Conditioner Stalls</h2>
         <p>
-          California's coastal climate depends on a stark temperature contrast:
-          cold ocean water upwelled by the <strong>California Current</strong> (~14–18°C)
-          sitting directly beside sun-baked inland valleys (40–55°C).
+          Normally, cold ocean water upwelled by the <strong>California Current</strong> (~13–17°C)
+          acts as a thermal buffer against hot inland valleys, pulling cooling marine fog onshore.
         </p>
         <p>
-          Watch the coastal ocean zones cool while inland regions heat up—creating
-          the pressure gradient that pulls marine layer fog onshore.
-        </p>
-      </article>
-
-      <article class="step" data-view="extremes">
-        <span class="step-tag">02 · Heat Domes &amp; Marine Heatwaves</span>
-        <h2>When the Buffer Breaks</h2>
-        <p>
-          During inland heat domes, the top 5% hottest land pixels (<code>p95</code>) surge
-          past <strong>58°C (136°F)</strong> surface temperatures. When coastal sea surface
-          temperatures simultaneously warm above 20°C, coastal cooling weakens and wildfire
-          risk escalates.
+          This chart plots daily <strong>departure from normal coastal balance</strong>. Drops below
+          the center line indicate strong marine cooling; spikes above zero show inland heat domes
+          or warm ocean anomalies overpowering the coastal buffer.
         </p>
       </article>
 
-      <article class="step" data-view="moisture">
-        <span class="step-tag">03 · Hydroclimate Whiplash</span>
-        <h2>From Bone-Dry Heat to Atmospheric Rivers</h2>
+      <article class="step" data-view="whiplash">
+        <span class="step-tag">Chapter 02 · Hydroclimate Whiplash</span>
+        <h2>Feast-or-Famine Swings Grow Fuel</h2>
         <p>
-          Overlaying GOES-18 <strong>Total Precipitable Water (mm)</strong> reveals California's
-          defining instability: prolonged summer desiccation punctuated by narrow winter
-          moisture plumes exceeding <strong>30 mm</strong> sweeping across the coast.
+          Plotting <strong>Inland Heat (°C)</strong> above the center spine against inverted
+          <strong>Atmospheric Moisture (mm)</strong> below exposes California's defining instability:
+          intense winter atmospheric rivers (&gt;30 mm) followed months later by prolonged summer
+          desiccation (&lt;10 mm).
+        </p>
+        <p>
+          Heavy winter moisture triggers dense grass and brush growth—which rapidly dries into
+          kindling when summer surface temperatures surge past <strong>55°C (131°F)</strong>.
+        </p>
+      </article>
+
+      <article class="step" data-view="wildfire">
+        <span class="step-tag">Chapter 03 · The Consequence</span>
+        <h2>Inside the Wildfire Tinderbox</h2>
+        <p>
+          Every dot represents one day from 2023–2026 mapped by <strong>Land Surface Heat</strong>
+          (horizontal) and <strong>Atmospheric Dryness</strong> (vertical). Circle size and glow
+          encode real <strong>GOES-18 Fire Radiative Power (Megawatts)</strong>.
+        </p>
+        <p>
+          Notice how major fire outbreaks cluster tightly in the upper-right <strong>Extreme Danger
+          Quadrant</strong>—proving how thermal and moisture instability directly drive fire intensity.
         </p>
       </article>
 
       <article class="step" data-view="explorer">
-        <span class="step-tag">04 · Regional &amp; Timeline Explorer</span>
-        <h2>Scrub Through 4 Years of Satellite Data</h2>
+        <span class="step-tag">Chapter 04 · Full 4-Year Diagnostic</span>
+        <h2>Explore 1,415 Days Across Three Coastlines</h2>
         <p>
-          Click any region on the California map or use the playback scrubber to watch
-          seasonal shifts unfold day by day from 2023 through 2026.
+          Compare <strong>NorCal</strong>, <strong>Central Coast</strong>, and <strong>SoCal</strong>
+          across the full 2023–2026 timeline with wildfire energy spikes overlaid. Click any region
+          on the California map or hit <strong>Play</strong> to scrub through the seasons.
         </p>
       </article>
     </section>
 
-    <!-- Right Column: Sticky Visualization Stage -->
+    <!-- Right Column: Sticky Interactive Stage -->
     <aside class="chart-column">
       <div class="chart-card">
         <!-- Top Controls -->
         <div class="controls-bar">
           <div class="control-group">
-            <label for="region-select">Region:</label>
+            <label for="region-select">Sub-Region:</label>
             <select id="region-select">
               <option value="ca">All California &amp; Coast</option>
               <option value="norcal">NorCal (38°N–42°N)</option>
-              <option value="central">Central Coast / Bay (35°N–38°N)</option>
+              <option value="central">Central Coast &amp; Bay (35°N–38°N)</option>
               <option value="socal">SoCal Bight (32°N–35°N)</option>
             </select>
           </div>
 
           <div class="view-pills" id="view-pills">
-            <button class="pill active" data-view="gradient">Thermal Gradient</button>
-            <button class="pill" data-view="extremes">p95 Extremes</button>
-            <button class="pill" data-view="moisture">Moisture Whiplash</button>
+            <button class="pill active" data-view="gradient">01 · Coastal Balance</button>
+            <button class="pill" data-view="whiplash">02 · Whiplash Spine</button>
+            <button class="pill" data-view="wildfire">03 · Fire Quadrant</button>
+            <button class="pill" data-view="explorer">04 · Full Timeline</button>
           </div>
         </div>
 
-        <!-- Animation Playback Bar -->
+        <!-- 5-Metric Live KPI Telemetry Strip -->
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <span class="kpi-title">Land Temp</span>
+            <strong class="kpi-val land-color" id="kpi-land">--</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-title">Ocean Temp</span>
+            <strong class="kpi-val ocean-color" id="kpi-ocean">--</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-title">Thermal Gap</span>
+            <strong class="kpi-val" id="kpi-grad">--</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-title">Moisture (p95)</span>
+            <strong class="kpi-val moist-color" id="kpi-moist">--</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-title">Fire Power</span>
+            <strong class="kpi-val fire-color" id="kpi-fire">--</strong>
+          </div>
+        </div>
+
+        <!-- Animation Playback Scrubber -->
         <div class="playback-bar">
           <button id="play-btn" class="play-btn">▶ Play</button>
           <input type="range" id="date-slider" min="0" max="1414" value="200" />
@@ -103,11 +144,11 @@
         </div>
 
         <div id="chart-title" class="chart-header">
-          <h3>Daily Land vs. Ocean Surface Temperature (°C)</h3>
+          <h3>Coastal Thermal Balance Anomaly (°C Departure from Normal)</h3>
           <span id="chart-meta">21:00 UTC (2:00 PM PDT) Satellite Pass</span>
         </div>
 
-        <!-- Dual Stage: California Map + Timeline -->
+        <!-- Dual Stage: Real California Geo Map + Dynamic Chapter Chart -->
         <div class="vis-grid">
           <div id="map-vis" class="map-panel"></div>
           <div id="vis" class="line-panel"></div>
@@ -118,33 +159,16 @@
     </aside>
   </main>
 
-  <!-- Prototype Writeup Section -->
-  <section style="max-width: 920px; margin: 1rem auto 4rem; padding: 0 2rem;">
-    <div style="background: var(--surface); border: 1px solid var(--surface-border); border-radius: 14px; padding: 2.25rem;">
-      <p class="kicker" style="margin-bottom: 0.5rem;">DSC 106 · Initial Prototype Writeup</p>
-      <h2 style="font-size: 1.55rem; margin-bottom: 1.15rem;">Progress &amp; Narrative Design Challenges</h2>
-      <p style="color: var(--text-body); font-size: 1rem; margin-bottom: 1.15rem; line-height: 1.75;">
-        So far we have gathered and properly cleaned the data sets that we plan to use. Those being land temps,
-        fire power, moisture levels, and sea temperature. In addition we have made a quick animated visualization
-        that shows the temperatures over time for both California and its coastal sea. The visual and animation
-        changes based on what part of the webpage the user is on to show the variability and dramatic swings
-        that can occur.
-      </p>
-      <p style="color: var(--text-body); font-size: 1rem; margin-bottom: 0; line-height: 1.75;">
-        I think the most challenging part of this project will be to construct the narrative and flow of the
-        visual. Getting the graphs and showing the data is not necessarily easy, but there are stricter guidelines
-        with effective ways to communicate information. With narrative it has a lot more freedom and possible
-        ways to construct it. I think it will take a lot of time to properly storyboard this to get it in the
-        best possible state.
+  <footer class="methodology-footer">
+    <div class="footer-inner">
+      <p>
+        <strong>Data &amp; Methodology:</strong> Processed 1,415 daily afternoon passes (21:00 UTC)
+        from <strong>NOAA GOES-18</strong> on AWS Open Data (<code>ABI-L2-LSTC</code> Land Surface Temp,
+        <code>ABI-L2-SSTF</code> Sea Surface Temp, <code>ABI-L2-TPWC</code> Total Precipitable Water,
+        and <code>ABI-L2-FDCC</code> Fire Radiative Power), filtered for high-confidence quality flags
+        across 32°N–42°N, 126°W–114°W.
       </p>
     </div>
-  </section>
-
-  <footer>
-    <p>
-      Data source: NOAA GOES-18 ABI L2 Products (<code>ABI-L2-LSTC</code>,
-      <code>ABI-L2-SSTF</code>, <code>ABI-L2-TPWC</code>) via AWS Open Data Registry.
-    </p>
   </footer>
 
   <script src="js/main.js"></script>
