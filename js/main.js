@@ -1,20 +1,55 @@
 const CSV_PATH = "data/california_goes_full_2023_2026.csv";
 const US_ATLAS_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
 
+const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
 const state = {
   data: [],
   caStateFeature: null,
   events: [],
-  region: "ca",             // "ca" | "norcal" | "central" | "socal"
-  view: "gradient",         // "gradient" | "whiplash" | "wildfire" | "explorer"
-  substep: "buffer",        // "buffer" | "stall" | "levels" | "volatility" | "quadrant" | "timeline"
-  whiplashMode: "levels",   // "levels" | "volatility"
+  region: "ca",               // "ca" | "norcal" | "central" | "socal"
+  view: "gradient",           // "gradient" | "whiplash" | "wildfire" | "explorer"
+  substep: "buffer",
+  whiplashMode: "levels",     // "levels" | "volatility"
   explorerMode: "continuous", // "continuous" | "yoy"
-  activeIndex: 568,         // Defaults to 2024-07-22 peak heat dome
+  activeIndex: 568,           // Defaults to 2024-07-22 peak heat dome
   isPlaying: false,
   timer: null,
-  theme: "dark"
+  themePreference: "auto",    // "auto" | "dark" | "light"
+  theme: systemDarkQuery.matches ? "dark" : "light"
 };
+
+function applyThemePreference(pref) {
+  state.themePreference = pref;
+  const resolved = pref === "auto"
+    ? (systemDarkQuery.matches ? "dark" : "light")
+    : pref;
+  state.theme = resolved;
+  document.documentElement.setAttribute("data-theme", resolved);
+
+  const meta = {
+    auto: { icon: "💻", label: "Auto" },
+    dark: { icon: "🌑", label: "Dark" },
+    light: { icon: "☀️", label: "Light" }
+  }[pref];
+
+  const iconEl = document.getElementById("theme-icon");
+  const labelEl = document.getElementById("theme-label");
+  if (iconEl) iconEl.textContent = meta.icon;
+  if (labelEl) labelEl.textContent = meta.label;
+
+  document.querySelectorAll(".theme-option").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.themeChoice === pref);
+  });
+
+  if (state.data.length) renderAll();
+}
+
+// Apply Auto theme immediately on script load
+applyThemePreference("auto");
+systemDarkQuery.addEventListener("change", () => {
+  if (state.themePreference === "auto") applyThemePreference("auto");
+});
 
 const REGION_ZONES = {
   type: "FeatureCollection",
@@ -35,7 +70,7 @@ const REGION_ZONES = {
       properties: { id: "socal", kind: "land", name: "SoCal Land (32°N–35°N)", labelPos: [-116.8, 33.8] },
       geometry: { type: "Polygon", coordinates: [[[-122.0, 35.0], [-114.0, 35.0], [-114.0, 32.0], [-122.0, 32.0], [-122.0, 35.0]]] }
     },
-    // OFFSHORE CALIFORNIA CURRENT ZONES (clipped cleanly outside CA land)
+    // OFFSHORE CALIFORNIA CURRENT ZONES (masked cleanly outside CA land)
     {
       type: "Feature",
       properties: { id: "norcal", kind: "ocean", name: "NorCal Current (Offshore)" },
@@ -164,7 +199,6 @@ Promise.all([
     row.land_7d_swing = (prev7 && !isNaN(row.ca_land) && !isNaN(prev7.ca_land))
       ? (row.ca_land - prev7.ca_land)
       : NaN;
-    // Day of year index (1-366) for Year-over-Year comparison
     const startOfYear = new Date(row.year, 0, 0);
     row.doy = Math.floor((row.date - startOfYear) / (1000 * 60 * 60 * 24));
   });
@@ -211,7 +245,6 @@ function detectExtremeEvents(data) {
       date: data[maxHeatIdx].date,
       rawDate: data[maxHeatIdx].rawDate,
       label: `🔥 Peak Heat Dome (${data[maxHeatIdx].rawDate}: ${data[maxHeatIdx].ca_land_p95.toFixed(1)}°C p95)`,
-      shortLabel: `Peak Heat (${data[maxHeatIdx].rawDate})`,
       view: "gradient",
       color: "#ff5a36"
     },
@@ -220,7 +253,6 @@ function detectExtremeEvents(data) {
       date: data[maxSwingIdx].date,
       rawDate: data[maxSwingIdx].rawDate,
       label: `⚡ Fastest 7d Heat Surge (${data[maxSwingIdx].rawDate}: +${data[maxSwingIdx].land_7d_swing.toFixed(1)}°C)`,
-      shortLabel: `7d Surge (${data[maxSwingIdx].rawDate})`,
       view: "whiplash",
       submode: "volatility",
       color: "#38bdf8"
@@ -230,7 +262,6 @@ function detectExtremeEvents(data) {
       date: data[maxVapourIdx].date,
       rawDate: data[maxVapourIdx].rawDate,
       label: `💧 Peak Column Vapour (${data[maxVapourIdx].rawDate}: ${data[maxVapourIdx].moisture_p95.toFixed(1)} mm)`,
-      shortLabel: `Vapour Peak (${data[maxVapourIdx].rawDate})`,
       view: "whiplash",
       submode: "levels",
       color: "#10b981"
@@ -240,7 +271,6 @@ function detectExtremeEvents(data) {
       date: data[maxFireIdx].date,
       rawDate: data[maxFireIdx].rawDate,
       label: `💥 Peak Wildfire Outbreak (${data[maxFireIdx].rawDate}: ${Math.round(data[maxFireIdx].ca_fire_frp).toLocaleString()} MW)`,
-      shortLabel: `Peak Fire (${data[maxFireIdx].rawDate})`,
       view: "wildfire",
       color: "#f59e0b"
     }
@@ -268,11 +298,25 @@ function buildEventJumpButtons() {
 }
 
 function positionTooltipNearCursor(event, htmlContent) {
+  // In Chapter 03 (Fire Quadrant), dock the tooltip in the empty bottom-right
+  // corner (cool & wet zone) so it never blocks dense bubbles in the upper-right
+  if (state.view === "wildfire") {
+    tooltip
+      .classed("hidden", false)
+      .style("left", "auto")
+      .style("top", "auto")
+      .style("right", "28px")
+      .style("bottom", "56px")
+      .html(htmlContent);
+    return;
+  }
+
+  tooltip.style("bottom", "auto").style("right", "auto");
   const [px, py] = d3.pointer(event, chartCard);
   const cardW = chartCard.clientWidth;
   const cardH = chartCard.clientHeight;
-  const left = Math.min(cardW - 250, Math.max(12, px + 16));
-  const top = Math.min(cardH - 125, Math.max(12, py - 24));
+  const left = Math.min(cardW - 255, Math.max(12, px + 18));
+  const top = Math.min(cardH - 130, Math.max(12, py - 24));
 
   tooltip
     .classed("hidden", false)
@@ -283,7 +327,6 @@ function positionTooltipNearCursor(event, htmlContent) {
 
 function initMap() {
   if (state.caStateFeature) {
-    // Clip land bands strictly inside California state coastline
     defs.append("clipPath")
       .attr("id", "ca-state-clip")
       .append("path")
@@ -292,7 +335,6 @@ function initMap() {
 
     mapLandGroup.attr("clip-path", "url(#ca-state-clip)");
 
-    // Mask ocean bands so they never bleed inside California land
     const oceanMask = defs.append("mask").attr("id", "ocean-outside-ca");
     oceanMask.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "white");
     oceanMask.append("path").datum(state.caStateFeature).attr("d", geoPath).attr("fill", "black");
@@ -336,7 +378,6 @@ function initMap() {
       .attr("pointer-events", "none");
   }
 
-  // Direct Region Labels on California Map
   const regionLabels = [
     { text: "NorCal", coords: [-122.3, 40.3] },
     { text: "Central", coords: [-120.4, 36.7] },
@@ -364,7 +405,6 @@ function initMap() {
     .attr("font-weight", "700")
     .text("California & Current");
 
-  // Map Legend at Bottom
   mapLabelGroup.append("circle").attr("cx", 14).attr("cy", mapH - 22).attr("r", 4).attr("fill", "#f59e0b");
   mapLabelGroup.append("text")
     .attr("class", "map-legend-text")
@@ -678,7 +718,7 @@ function renderChart() {
     .range([0, width]);
 
   // =========================================================================
-  // CHAPTER 01: DIVERGING COASTAL BALANCE ANOMALY (FIXED DOMAIN [-30, 22])
+  // CHAPTER 01: DIVERGING COASTAL BALANCE ANOMALY (DOMAIN [-30, 22])
   // =========================================================================
   if (state.view === "gradient") {
     d3.select("#chart-title h3").text("Chapter 01 · Departure from 2023–2026 Mean Land–Sea Gradient (16.0°C)");
@@ -724,7 +764,6 @@ function renderChart() {
       .attr("stroke", mutedColor)
       .attr("stroke-width", 1.3);
 
-    // Dated Annotation for July 22, 2024 Peak Heat Dome
     const heatEv = data.find(d => d.rawDate === "2024-07-22");
     if (heatEv && !isNaN(heatEv.grad_anomaly)) {
       drawDatedCallout(
@@ -867,7 +906,6 @@ function renderChart() {
     yAxisLeftGroup.call(d3.axisLeft(yDry).ticks(6).tickFormat(d => `${d}mm`));
     gridGroup.call(d3.axisLeft(yDry).ticks(6).tickSize(-width).tickFormat(""));
 
-    // Y-axis clarity label ("Top = Drier")
     plotGroup.append("text")
       .attr("x", 6)
       .attr("y", 14)
@@ -903,7 +941,6 @@ function renderChart() {
       .text("63% had fire >10 MW · 40% of total MW");
 
     const validDays = data.filter(d => !isNaN(d[landKey]) && !isNaN(d.moisture_mean));
-    // Sort so largest fire bubbles render cleanly with stroke
     const sortedDays = [...validDays].sort((a, b) => (a[fireKey] || 0) - (b[fireKey] || 0));
 
     plotGroup.selectAll(".fire-dot")
@@ -917,7 +954,6 @@ function renderChart() {
       .attr("stroke", d => (d[fireKey] || 0) > 10 ? "#ff5a36" : "none")
       .attr("stroke-width", 1.1)
       .on("mousemove", (event, d) => {
-        // Hover shows tooltip ONLY — does not jump activeIndex
         positionTooltipNearCursor(event, `
           <strong>${formatDate(d.date)}</strong><br/>
           Land Mean (7d): <span style="color:#ff5a36">${d[landKey].toFixed(1)}°C</span><br/>
@@ -927,7 +963,6 @@ function renderChart() {
       })
       .on("mouseleave", () => tooltip.classed("hidden", true));
 
-    // Dated Callout for July 25, 2024 Record Fire Outbreak (54,021 MW)
     const peakFireDay = data.find(d => d.rawDate === "2024-07-25");
     if (peakFireDay && !isNaN(peakFireDay[landKey]) && !isNaN(peakFireDay.moisture_mean)) {
       drawDatedCallout(
@@ -940,7 +975,6 @@ function renderChart() {
       );
     }
 
-    // Active scrubbed day highlight ring
     const cur = data[state.activeIndex];
     if (cur && !isNaN(cur[landKey]) && !isNaN(cur.moisture_mean)) {
       cursorGroup.append("circle")
@@ -976,10 +1010,10 @@ function renderChart() {
       gridGroup.call(d3.axisLeft(yTemp).ticks(6).tickSize(-width).tickFormat(""));
 
       const yearColors = {
-        2023: "#38bdf8", // Quiet baseline
-        2024: "#ff5a36", // Peak fire year
+        2023: "#38bdf8",
+        2024: "#ff5a36",
         2025: "#f59e0b",
-        2026: "#10b981"  // Partial through Nov 15
+        2026: "#10b981"
       };
 
       [2023, 2024, 2025, 2026].forEach(yr => {
@@ -1015,24 +1049,25 @@ function renderChart() {
       xAxisGroup.call(d3.axisBottom(xScaleGlobal).ticks(7));
 
       const yTemp = d3.scaleLinear().domain([0, 60]).range([height, 0]);
-      // Square-root scale up to true max 55,000 MW so both moderate fires and 54,021 MW peak are visible
-      const yFire = d3.scaleSqrt().domain([0, 55000]).range([height, height * 0.28]);
+      // Proportional square-root scale matching Chapter 03 bubble scaling up to 55,000 MW
+      const yFire = d3.scaleSqrt().domain([0, 55000]).range([height, height * 0.25]);
 
       yAxisLeftGroup.call(d3.axisLeft(yTemp).ticks(6).tickFormat(d => `${d}°C`));
       yAxisRightGroup.call(d3.axisRight(yFire).tickValues([1000, 10000, 30000, 54000]).tickFormat(d => `${d / 1000}k MW`));
       gridGroup.call(d3.axisLeft(yTemp).ticks(6).tickSize(-width).tickFormat(""));
 
-      const barW = Math.max(1.8, width / data.length);
+      const barW = Math.max(2.2, width / data.length);
       plotGroup.selectAll(".fire-bar")
-        .data(data.filter(d => (d[fireKey] || 0) > 10))
+        .data(data.filter(d => (d[fireKey] || 0) > 0))
         .enter()
         .append("rect")
+        .attr("class", "fire-bar")
         .attr("x", d => xScaleGlobal(d.date))
-        .attr("y", d => yFire(d[fireKey]))
+        .attr("y", d => Math.min(height - 2, yFire(d[fireKey])))
         .attr("width", barW)
-        .attr("height", d => height - yFire(d[fireKey]))
+        .attr("height", d => Math.max(2, height - yFire(d[fireKey])))
         .attr("fill", "#f59e0b")
-        .attr("opacity", 0.88);
+        .attr("opacity", 0.9);
 
       const landLine = d3.line()
         .defined(d => !isNaN(d[landKey]))
@@ -1090,7 +1125,6 @@ function attachTimelineHover(data, landKey, oceanKey, fireKey) {
     .attr("height", height)
     .attr("fill", "transparent")
     .on("mousemove", (event) => {
-      // Hover displays tooltip ONLY without overwriting state.activeIndex
       const [mx] = d3.pointer(event);
       const hoveredDate = xScaleGlobal.invert(mx);
       const idx = Math.min(data.length - 1, Math.max(0, bisect(data, hoveredDate)));
@@ -1153,7 +1187,6 @@ function togglePlayback() {
   } else {
     state.isPlaying = true;
     btn.textContent = "⏸ Pause";
-    // Slower, smoother playback: 1 day every 165ms (~6 days/sec)
     state.timer = setInterval(() => {
       if (state.activeIndex + 1 >= state.data.length) {
         state.activeIndex = 0;
@@ -1170,13 +1203,29 @@ function togglePlayback() {
 }
 
 function setupInteractions() {
+  const themeDropdown = document.getElementById("theme-dropdown");
   const themeBtn = document.getElementById("theme-toggle");
-  themeBtn.addEventListener("click", () => {
-    state.theme = state.theme === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", state.theme);
-    document.getElementById("theme-icon").textContent = state.theme === "dark" ? "☀️" : "🌙";
-    document.getElementById("theme-label").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
-    renderAll();
+  const themeMenu = document.getElementById("theme-menu");
+
+  themeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isHidden = themeMenu.classList.toggle("hidden");
+    themeBtn.setAttribute("aria-expanded", String(!isHidden));
+  });
+
+  document.querySelectorAll(".theme-option").forEach(option => {
+    option.addEventListener("click", () => {
+      applyThemePreference(option.dataset.themeChoice);
+      themeMenu.classList.add("hidden");
+      themeBtn.setAttribute("aria-expanded", "false");
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!themeDropdown.contains(e.target)) {
+      themeMenu.classList.add("hidden");
+      themeBtn.setAttribute("aria-expanded", "false");
+    }
   });
 
   document.getElementById("play-btn").addEventListener("click", togglePlayback);
@@ -1218,7 +1267,6 @@ function setupInteractions() {
           d3.selectAll("#view-pills .pill").classed("active", function () {
             return this.dataset.view === targetView;
           });
-          // Preserves state.activeIndex while updating view
           updateSubmodeBar();
           renderAll();
         }

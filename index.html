@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,14 +11,27 @@
 <body>
   <header class="hero">
     <div class="hero-inner">
-      <div class="hero-top-bar">
+    <div class="hero-top-bar">
         <p class="kicker">NOAA GOES-18 Geostationary Satellite · Jan 1, 2023 – Nov 15, 2026 (1,415 Days)</p>
-        <button id="theme-toggle" class="theme-btn" aria-label="Toggle Light/Dark Theme">
-          <span id="theme-icon">☀️</span>
-          <span id="theme-label">Light Mode</span>
-        </button>
+        <div class="theme-dropdown" id="theme-dropdown">
+          <button id="theme-toggle" class="theme-btn" aria-haspopup="true" aria-expanded="false">
+            <span id="theme-icon">💻</span>
+            <span id="theme-label">Auto</span>
+            <span class="chevron">▾</span>
+          </button>
+          <div id="theme-menu" class="theme-menu hidden" role="menu">
+            <button class="theme-option active" data-theme-choice="auto" role="menuitem">
+              <span>💻</span> Auto (System)
+            </button>
+            <button class="theme-option" data-theme-choice="dark" role="menuitem">
+              <span>🌑</span> Dark Mode
+            </button>
+            <button class="theme-option" data-theme-choice="light" role="menuitem">
+              <span>☀️</span> Light Mode
+            </button>
+          </div>
+        </div>
       </div>
-
       <p class="hook-question">
         What if California’s summer fog—its natural coastal air conditioner—just stopped showing up?
       </p>
