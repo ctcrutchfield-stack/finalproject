@@ -1,5 +1,6 @@
 const CSV_PATH = "data/california_goes_full_2023_2026.csv";
 const US_ATLAS_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
+const BASE_PLAYBACK_INTERVAL_MS = 165;
 
 const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -10,12 +11,14 @@ const state = {
   events: [],
   region: "ca",               // "ca" | "norcal" | "central" | "socal"
   view: "gradient",           // "gradient" | "whiplash" | "wildfire" | "explorer"
-  lastRenderedModeKey: "",    // Tracks chapter/submode changes so data transitions trigger smoothly
+  lastRenderedModeKey: "",    // Tracks chapter/submode/unit/region changes
+  seenAnimations: new Set(),  // Ensures each chapter/submode animates only on first entry
   substep: "buffer",
   whiplashMode: "levels",     // "levels" | "volatility"
   explorerMode: "continuous", // "continuous" | "yoy"
   activeIndex: 568,           // Defaults to 2024-07-22 peak heat dome
   isPlaying: false,
+  playbackSpeed: 1,           // 0.5 to 3.0 (step 0.25)
   timer: null,
   tempUnit: "C",              // "C" | "F" (converted live in JS — no script needed)
   themePreference: "auto",    // "auto" | "dark" | "light"
@@ -65,7 +68,11 @@ function setTemperatureUnit(unit) {
   if (state.data.length) {
     detectExtremeEvents(state.data);
     buildEventJumpButtons();
-    renderAll(false);
+    updateSubmodeBar();
+    updateMap();
+    // Instant conversion with no sweep animation so toggling feels responsive
+    state.lastRenderedModeKey = `${state.view}|${state.whiplashMode}|${state.explorerMode}|${state.region}|${state.tempUnit}`;
+    renderChart(false);
   }
 }
 
@@ -118,7 +125,10 @@ function applyThemePreference(pref) {
     btn.classList.toggle("active", btn.dataset.themeChoice === pref);
   });
 
-  if (state.data.length) renderAll(false);
+  if (state.data.length) {
+    updateMap();
+    renderChart(false);
+  }
 }
 
 applyThemePreference("auto");
@@ -306,7 +316,7 @@ Promise.all([
   initMap();
   setupInteractions();
   updateSubmodeBar();
-  renderAll(true);
+  renderAll();
   startOverlayAnimationLoop();
 });
 
@@ -439,7 +449,7 @@ function buildEventJumpButtons() {
           return this.dataset.view === ev.view;
         });
         updateSubmodeBar();
-        renderAll(true);
+        renderAll();
       });
   });
 }
@@ -479,6 +489,7 @@ function initMap() {
       .attr("d", geoPath);
 
     mapLandGroup.attr("clip-path", "url(#ca-state-clip)");
+    mapOutlineGroup.attr("clip-path", "url(#ca-state-clip)");
 
     const oceanMask = defs.append("mask").attr("id", "ocean-outside-ca");
     oceanMask.append("rect").attr("width", mapW).attr("height", mapH).attr("fill", "white");
@@ -519,7 +530,7 @@ function initMap() {
       .attr("d", geoPath)
       .attr("fill", "none")
       .attr("stroke", "#ffffff")
-      .attr("stroke-width", 1.5)
+      .attr("stroke-width", 1.8)
       .attr("pointer-events", "none");
   }
 
@@ -572,7 +583,7 @@ function handleMapClick(event, feature) {
   state.region = state.region === clickedRegion ? "ca" : clickedRegion;
   state.activeIndex = preservedIdx;
   document.getElementById("region-select").value = state.region;
-  renderAll(true);
+  renderAll();
 }
 
 function handleMapHover(event, feature) {
@@ -640,7 +651,7 @@ function updateMap() {
 
   mapOutlineGroup.select("path")
     .attr("stroke", isLight ? "#0f172a" : "#ffffff")
-    .attr("stroke-width", isLight ? 1.8 : 1.4);
+    .attr("stroke-width", isLight ? 2.2 : 1.8);
 
   const missingFill = isLight ? "#cbd5e1" : "#222222";
 
@@ -783,7 +794,7 @@ function updateSubmodeBar() {
         .on("click", () => {
           state.whiplashMode = opt.id;
           updateSubmodeBar();
-          renderChart(true);
+          renderAll();
         });
     });
   } else if (state.view === "explorer") {
@@ -799,7 +810,7 @@ function updateSubmodeBar() {
         .on("click", () => {
           state.explorerMode = opt.id;
           updateSubmodeBar();
-          renderChart(true);
+          renderAll();
         });
     });
   } else {
@@ -807,19 +818,23 @@ function updateSubmodeBar() {
   }
 }
 
-function renderAll(animateChart = false) {
+function renderAll() {
   updateMap();
-  const modeKey = `${state.view}|${state.whiplashMode}|${state.explorerMode}|${state.region}`;
+  const modeKey = `${state.view}|${state.whiplashMode}|${state.explorerMode}|${state.region}|${state.tempUnit}`;
   const modeChanged = modeKey !== state.lastRenderedModeKey;
-  if (modeChanged || animateChart) {
+
+  if (modeChanged) {
     state.lastRenderedModeKey = modeKey;
-    renderChart(modeChanged && !reducedMotionQuery.matches);
+    const chapterKey = `${state.view}|${state.whiplashMode}|${state.explorerMode}`;
+    const isFirstEntry = !state.seenAnimations.has(chapterKey);
+    if (isFirstEntry) state.seenAnimations.add(chapterKey);
+    renderChart(isFirstEntry && !reducedMotionQuery.matches);
   } else {
     updateTimelineCursor(true);
   }
 }
 
-function animatePathSweep(pathSelection, duration = 750, delay = 0) {
+function animatePathSweep(pathSelection, duration = 2000, delay = 0) {
   const node = pathSelection.node();
   if (!node || typeof node.getTotalLength !== "function") return;
   const totalLen = node.getTotalLength();
@@ -831,14 +846,14 @@ function animatePathSweep(pathSelection, duration = 750, delay = 0) {
     .transition()
     .delay(delay)
     .duration(duration)
-    .ease(d3.easeCubicOut)
+    .ease(d3.easeCubicInOut)
     .attr("stroke-dashoffset", 0)
     .on("end", function () {
       d3.select(this).attr("stroke-dasharray", null);
     });
 }
 
-function drawDatedCallout(xPos, yPos, title, subtitle, color, alignRight = false, animate = false) {
+function drawDatedCallout(xPos, yPos, title, subtitle, color, alignRight = false, animate = false, delayMs = 1400) {
   const g = annotationGroup.append("g").attr("transform", `translate(${xPos}, ${yPos})`);
   const boxW = 198;
   const boxH = 34;
@@ -848,8 +863,8 @@ function drawDatedCallout(xPos, yPos, title, subtitle, color, alignRight = false
   if (animate) {
     g.attr("opacity", 0)
       .transition()
-      .delay(380)
-      .duration(420)
+      .delay(delayMs)
+      .duration(450)
       .attr("opacity", 1);
   }
 
@@ -883,6 +898,9 @@ function drawDatedCallout(xPos, yPos, title, subtitle, color, alignRight = false
 function renderChart(animate = false) {
   const data = state.data;
   if (!data.length) return;
+
+  // Always dismiss any open tooltip on view/chapter/unit/region re-render
+  tooltip.classed("hidden", true);
 
   plotGroup.selectAll("*").remove();
   annotationGroup.selectAll("*").remove();
@@ -943,8 +961,8 @@ function renderChart(animate = false) {
       .attr("d", areaBelow);
 
     if (animate) {
-      abovePath.attr("opacity", 0).transition().duration(650).attr("opacity", 1);
-      belowPath.attr("opacity", 0).transition().duration(650).attr("opacity", 1);
+      abovePath.attr("opacity", 0).transition().delay(1100).duration(900).attr("opacity", 1);
+      belowPath.attr("opacity", 0).transition().delay(1100).duration(900).attr("opacity", 1);
     }
 
     const line = d3.line()
@@ -959,7 +977,7 @@ function renderChart(animate = false) {
       .attr("stroke-width", 1.7)
       .attr("d", line);
 
-    if (animate) animatePathSweep(mainLine, 750);
+    if (animate) animatePathSweep(mainLine, 2000);
 
     plotGroup.append("line")
       .attr("x1", 0).attr("x2", width)
@@ -1028,8 +1046,8 @@ function renderChart(animate = false) {
           .attr("y", zeroY)
           .attr("height", 0)
           .transition()
-          .duration(620)
-          .ease(d3.easeCubicOut)
+          .duration(1400)
+          .ease(d3.easeCubicInOut)
           .attr("y", d => d.land_7d_swing >= 0 ? ySwing(d.land_7d_swing) : zeroY)
           .attr("height", d => Math.abs(ySwing(d.land_7d_swing) - zeroY));
       } else {
@@ -1086,7 +1104,7 @@ function renderChart(animate = false) {
         .attr("d", heatArea);
 
       if (animate) {
-        heatPath.attr("opacity", 0).transition().duration(600).attr("opacity", 1);
+        heatPath.attr("opacity", 0).transition().duration(1400).ease(d3.easeCubicInOut).attr("opacity", 1);
       }
 
       const barW = Math.max(1.3, width / data.length);
@@ -1103,8 +1121,8 @@ function renderChart(animate = false) {
         moistBars
           .attr("height", 0)
           .transition()
-          .duration(620)
-          .ease(d3.easeCubicOut)
+          .duration(1400)
+          .ease(d3.easeCubicInOut)
           .attr("height", d => yBotMoist(d.moisture_p95) - midY);
       } else {
         moistBars.attr("height", d => yBotMoist(d.moisture_p95) - midY);
@@ -1175,7 +1193,7 @@ function renderChart(animate = false) {
       .attr("stroke-dasharray", "4,4");
 
     if (animate) {
-      dangerBox.attr("opacity", 0).transition().duration(500).attr("opacity", 1);
+      dangerBox.attr("opacity", 0).transition().delay(1800).duration(900).attr("opacity", 1);
     }
 
     plotGroup.append("text")
@@ -1221,8 +1239,8 @@ function renderChart(animate = false) {
       dots
         .attr("r", 0)
         .transition()
-        .duration(650)
-        .delay(d => Math.min(280, (d[landKey] || 0) * 4.5))
+        .duration(2600)
+        .delay(d => Math.min(1200, (d[landKey] || 0) * 22))
         .ease(d3.easeCubicOut)
         .attr("r", d => (d[fireKey] || 0) > 10 ? rFire(d[fireKey]) : 2.2);
     } else {
@@ -1238,7 +1256,8 @@ function renderChart(animate = false) {
         "Largest fire day in record (44 pixels)",
         "#f59e0b",
         true,
-        animate
+        animate,
+        2650
       );
     }
 
@@ -1300,7 +1319,7 @@ function renderChart(animate = false) {
           .attr("opacity", yr === 2026 ? 0.85 : 0.95)
           .attr("d", line);
 
-        if (animate) animatePathSweep(yrPath, 750, yrIdx * 90);
+        if (animate) animatePathSweep(yrPath, 2000, yrIdx * 120);
       });
 
       drawDatedCallout(
@@ -1349,7 +1368,8 @@ function renderChart(animate = false) {
           .attr("y", height)
           .attr("height", 0)
           .transition()
-          .duration(600)
+          .delay(900)
+          .duration(1100)
           .ease(d3.easeCubicOut)
           .attr("y", d => Math.min(height - 2, yFire(d[fireKey])))
           .attr("height", d => Math.max(2, height - yFire(d[fireKey])));
@@ -1384,8 +1404,8 @@ function renderChart(animate = false) {
         .attr("d", oceanLine);
 
       if (animate) {
-        animatePathSweep(landPath, 750);
-        animatePathSweep(oceanPath, 750, 80);
+        animatePathSweep(landPath, 2000);
+        animatePathSweep(oceanPath, 2000, 140);
       }
 
       const peakFireDay = data.find(d => d.rawDate === "2024-07-25");
@@ -1490,30 +1510,41 @@ function drawLegend(items, textColor) {
   });
 }
 
+function advanceOneDay() {
+  const loopBadge = document.getElementById("loop-badge");
+  if (state.activeIndex + 1 >= state.data.length) {
+    state.activeIndex = 0;
+    loopBadge.classList.remove("hidden");
+  } else {
+    state.activeIndex += 1;
+    if (state.activeIndex > 15) loopBadge.classList.add("hidden");
+  }
+  updateMap();
+  if (state.view === "wildfire") renderChart(false);
+  else updateTimelineCursor(false);
+}
+
+function startPlaybackInterval() {
+  if (state.timer) clearInterval(state.timer);
+  const intervalMs = Math.round(BASE_PLAYBACK_INTERVAL_MS / state.playbackSpeed);
+  state.timer = setInterval(advanceOneDay, intervalMs);
+}
+
 function togglePlayback() {
   const btn = document.getElementById("play-btn");
   const loopBadge = document.getElementById("loop-badge");
+  tooltip.classed("hidden", true);
 
   if (state.isPlaying) {
     clearInterval(state.timer);
+    state.timer = null;
     state.isPlaying = false;
     btn.textContent = "▶ Play";
     loopBadge.classList.add("hidden");
   } else {
     state.isPlaying = true;
     btn.textContent = "⏸ Pause";
-    state.timer = setInterval(() => {
-      if (state.activeIndex + 1 >= state.data.length) {
-        state.activeIndex = 0;
-        loopBadge.classList.remove("hidden");
-      } else {
-        state.activeIndex += 1;
-        if (state.activeIndex > 15) loopBadge.classList.add("hidden");
-      }
-      updateMap();
-      if (state.view === "wildfire") renderChart(false);
-      else updateTimelineCursor(false);
-    }, 165);
+    startPlaybackInterval();
   }
 }
 
@@ -1558,11 +1589,24 @@ function setupInteractions() {
     else updateTimelineCursor(false);
   });
 
+  const speedSlider = document.getElementById("speed-slider");
+  const speedLabel = document.getElementById("speed-label");
+  if (speedSlider && speedLabel) {
+    speedSlider.addEventListener("input", function () {
+      const nextSpeed = parseFloat(this.value) || 1;
+      state.playbackSpeed = nextSpeed;
+      speedLabel.textContent = `${nextSpeed % 1 === 0 ? nextSpeed.toFixed(1) : nextSpeed}×`;
+      if (state.isPlaying) {
+        startPlaybackInterval();
+      }
+    });
+  }
+
   d3.select("#region-select").on("change", function () {
     const preservedIdx = state.activeIndex;
     state.region = this.value;
     state.activeIndex = preservedIdx;
-    renderAll(true);
+    renderAll();
   });
 
   d3.selectAll("#view-pills .pill").on("click", function () {
@@ -1572,7 +1616,7 @@ function setupInteractions() {
     state.view = this.dataset.view;
     state.activeIndex = preservedIdx;
     updateSubmodeBar();
-    renderAll(true);
+    renderAll();
   });
 
   const steps = document.querySelectorAll(".step");
@@ -1606,7 +1650,7 @@ function setupInteractions() {
             return this.dataset.view === targetView;
           });
           updateSubmodeBar();
-          renderAll(false);
+          renderAll();
         }
       }
     });

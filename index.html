@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>California's Coastal Engine, Hydroclimate Whiplash &amp; Wildfire Risk (2023–2026)</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=9" />
   <script src="https://d3js.org/d3.v7.min.js"></script>
   <script src="https://unpkg.com/topojson-client@3"></script>
 </head>
@@ -102,7 +102,6 @@
           </div>
         </div>
 
-
         <div class="control-group view-pills" id="view-pills">
           <button class="pill active" data-view="gradient">
             01 · Land vs. Ocean
@@ -120,6 +119,7 @@
             04 · 4-Year Explorer
           </button>
         </div>
+      </div>
 
       <!-- Contextual Sub-Mode Toggle Bar -->
       <div class="submode-bar hidden" id="submode-bar"></div>
@@ -166,7 +166,11 @@
       <!-- Interactive Timeline Scrubber -->
       <div class="scrubber-bar">
         <button id="play-btn" class="play-btn" title="Play/Pause 2023–2026 Timeline">▶ Play</button>
-        <input type="range" id="date-slider" min="0" max="1414" value="568" step="1" />
+        <input type="range" id="date-slider" min="0" max="1414" value="568" step="1" aria-label="Timeline date" />
+        <div class="speed-control">
+          <input type="range" id="speed-slider" min="0.5" max="3.0" step="0.25" value="1" aria-label="Playback speed" />
+          <span id="speed-label" class="speed-label">1.0×</span>
+        </div>
         <span id="active-date-badge" class="date-badge">2024-07-22</span>
         <span id="loop-badge" class="loop-badge hidden">↻ Looping</span>
       </div>
@@ -175,66 +179,62 @@
     <!-- SCROLLYTELLING NARRATIVE STEPS -->
     <section class="narrative-column">
       <article class="step is-active" data-view="gradient" data-substep="buffer">
+        <span class="step-tag">Chapter 01 · Land vs. Ocean</span>
 
-      <span class="step-tag">Chapter 01 · Land vs. Ocean</span>
+        <h2>How the Ocean Helps Cool California</h2>
 
-      <h2>How the Ocean Helps Cool California</h2>
+        <p>
+          California's land surface is, on average,
+          <strong>16.0°C (28.8°F) warmer</strong> than its coastal waters.
 
-      <p>
-        California's land surface is, on average,
-        <strong>16.0°C (28.8°F) warmer</strong> than its coastal waters.
+          <span style="color:#ff5a36;font-weight:700;">Red</span>
+          shows days when this temperature difference is larger than usual.
 
-        <span style="color:#ff5a36;font-weight:700;">Red</span>
-        shows days when this temperature difference is larger than usual.
+          <span style="color:#38bdf8;font-weight:700;">Blue</span>
+          shows days when the difference is smaller than usual.
+        </p>
 
-        <span style="color:#38bdf8;font-weight:700;">Blue</span>
-        shows days when the difference is smaller than usual.
-      </p>
-
-      <p class="callout">
-        <strong>Satellite Finding:</strong>
-        On July 22, 2024, California's land surface temperature
-        reached a 95th percentile of <strong>64.1°C (147.4°F)</strong>,
-        while coastal waters remained near
-        <strong>14.8°C (58.6°F)</strong>.
-        This shows how extreme inland heat can become compared
-        to the ocean.
-      </p>
-
-    </article>
+        <p class="callout">
+          <strong>Satellite Finding:</strong>
+          On July 22, 2024, California's land surface temperature
+          reached a 95th percentile of <strong>64.1°C (147.4°F)</strong>,
+          while coastal waters remained near
+          <strong>14.8°C (58.6°F)</strong>.
+          This shows how extreme inland heat can become compared
+          to the ocean.
+        </p>
+      </article>
 
       <article class="step" data-view="whiplash" data-substep="levels">
+        <span class="step-tag">Chapter 02 · Heat &amp; Moisture</span>
 
-      <span class="step-tag">Chapter 02 · Heat &amp; Moisture</span>
+        <h2>How Quickly Can California's Climate Change?</h2>
 
-      <h2>How Quickly Can California's Climate Change?</h2>
+        <p>
+          Wet winters help vegetation grow. When hot, dry conditions
+          quickly follow, that vegetation can become fuel for wildfires.
 
-      <p>
-        Wet winters help vegetation grow. When hot, dry conditions
-        quickly follow, that vegetation can become fuel for wildfires.
+          This rapid shift between wet and dry conditions is known as
+          <strong>hydroclimate whiplash</strong>.
+        </p>
 
-        This rapid shift between wet and dry conditions is known as
-        <strong>hydroclimate whiplash</strong>.
-      </p>
+        <p>
+          Switch between <strong>Seasonal Levels</strong> and
+          <strong>7-Day Volatility Swing</strong> to compare seasonal
+          patterns and sudden weekly temperature changes.
+        </p>
 
-      <p>
-        Switch between <strong>Seasonal Levels</strong> and
-        <strong>7-Day Volatility Swing</strong> to compare seasonal
-        patterns and sudden weekly temperature changes.
-      </p>
+        <p class="callout">
+          <strong>Satellite Finding:</strong>
+          Land temperatures typically change by around
+          <strong>4°C per week</strong>.
 
-      <p class="callout">
-        <strong>Satellite Finding:</strong>
-        Land temperatures typically change by around
-        <strong>4°C per week</strong>.
-
-        However, in February 2026, temperatures increased by
-        <strong>27.6°C (49.7°F) in just seven days</strong>.
-        Atmospheric water vapour also reached
-        <strong>44.4 mm</strong> on July 21, 2026.
-      </p>
-
-    </article>
+          However, in February 2026, temperatures increased by
+          <strong>27.6°C (49.7°F) in just seven days</strong>.
+          Atmospheric water vapour also reached
+          <strong>44.4 mm</strong> on July 21, 2026.
+        </p>
+      </article>
 
       <!-- GUESS-THEN-REVEAL INTERACTIVE CARD -->
       <article class="step guess-step" data-view="whiplash" data-substep="guess">
@@ -259,35 +259,33 @@
       </article>
 
       <article class="step" data-view="wildfire" data-substep="tinderbox">
+        <span class="step-tag">Chapter 03 · Wildfire Risk</span>
 
-      <span class="step-tag">Chapter 03 · Wildfire Risk</span>
+        <h2>When Are Wildfires Most Intense?</h2>
 
-      <h2>When Are Wildfires Most Intense?</h2>
+        <p>
+          Each point represents one day of satellite observations.
+          Moving right means hotter land temperatures, while moving
+          upward means less moisture in the atmosphere.
+        </p>
 
-      <p>
-        Each point represents one day of satellite observations.
-        Moving right means hotter land temperatures, while moving
-        upward means less moisture in the atmosphere.
-      </p>
+        <p>
+          The upper-right <strong>Danger Quadrant</strong> represents
+          days with temperatures above <strong>42°C (108°F)</strong>
+          and atmospheric water vapour below <strong>15 mm</strong>.
+        </p>
 
-      <p>
-        The upper-right <strong>Danger Quadrant</strong> represents
-        days with temperatures above <strong>42°C (108°F)</strong>
-        and atmospheric water vapour below <strong>15 mm</strong>.
-      </p>
+        <p class="callout">
+          <strong>Satellite Finding:</strong>
+          These hot and dry conditions occurred on only
+          <strong>15% of days</strong>, but accounted for
+          <strong>40% of all recorded wildfire power</strong>.
 
-      <p class="callout">
-        <strong>Satellite Finding:</strong>
-        These hot and dry conditions occurred on only
-        <strong>15% of days</strong>, but accounted for
-        <strong>40% of all recorded wildfire power</strong>.
-
-        On July 25, 2024, California recorded its highest daily
-        wildfire power in the dataset at <strong>54,021 MW</strong>,
-        with nearly all of it in Northern California.
-      </p>
-
-    </article>
+          On July 25, 2024, California recorded its highest daily
+          wildfire power in the dataset at <strong>54,021 MW</strong>,
+          with nearly all of it in Northern California.
+        </p>
+      </article>
 
       <!-- JULY 2024 FIRE TIME-LAPSE (6 DATE-PINNED STEPS) -->
       <article class="step timelapse-step" data-view="explorer" data-date="2024-07-01" data-region="ca">
@@ -300,9 +298,9 @@
 
       <article class="step timelapse-step" data-view="explorer" data-date="2024-07-11" data-region="ca">
         <span class="step-tag">July 2024 Time-Lapse · 2 of 6</span>
-        <h2>Jul 11, 2024 · Heat &amp; Fuel Dryness Build (26,977 MW Cumulative)</h2>
+        <h2>Jul 11, 2024 · Heat &amp; Fuel Dryness Build (6,868 MW Daily · 26,977 MW Cumulative)</h2>
         <p>
-          Ten days of persistent inland heat push July’s cumulative fire power to <strong>26,977 MW</strong> as grass and brush dry out across Northern and Central California.
+          Single-day fire power reaches <strong>6,868 MW</strong> on July 11, pushing July’s cumulative total to <strong>26,977 MW</strong> as grass and brush dry out across Northern and Central California.
         </p>
       </article>
 
@@ -332,78 +330,72 @@
 
       <article class="step timelapse-step" data-view="explorer" data-date="2024-07-26" data-region="ca">
         <span class="step-tag">July 2024 Time-Lapse · 6 of 6</span>
-        <h2>Jul 26, 2024 · Nearly as Big—Closing July at 193,560 MW</h2>
+        <h2>Jul 26, 2024 · Nearly as Big (166,777 MW Cumulative · 193,560 MW Full Month)</h2>
         <p>
-          July 26 sustains nearly the same explosive output, pushing July’s monthly total to <strong>193,560 MW</strong>—<strong>55% of all 2024 fire power</strong> in a single month.
+          July 26 sustains nearly the same explosive output, bringing July’s running total to <strong>166,777 MW</strong> on its way to <strong>193,560 MW</strong> for the full month—<strong>55% of all 2024 fire power</strong>.
         </p>
       </article>
 
       <article class="step" data-view="explorer" data-substep="explore" data-region="ca">
+        <span class="step-tag">Chapter 04 · Full Four-Year Explorer</span>
 
-      <span class="step-tag">Chapter 04 · Full Four-Year Explorer</span>
+        <h2>Explore California's Climate Yourself</h2>
 
-      <h2>Explore California's Climate Yourself</h2>
+        <p>
+          Compare nearly four years of land temperatures,
+          ocean temperatures, and wildfire activity.
+        </p>
 
-      <p>
-        Compare nearly four years of land temperatures,
-        ocean temperatures, and wildfire activity.
-      </p>
+        <p>
+          Use the <strong>Continuous 4-Year Timeline</strong>
+          to explore changes over time, or switch to the
+          <strong>Year-over-Year Overlay</strong>
+          to compare the same seasons across different years.
+        </p>
 
-      <p>
-        Use the <strong>Continuous 4-Year Timeline</strong>
-        to explore changes over time, or switch to the
-        <strong>Year-over-Year Overlay</strong>
-        to compare the same seasons across different years.
-      </p>
+        <p class="callout">
+          <strong>Try it:</strong> Select Northern California on the map
+          and click the Peak Wildfire Outbreak event to discover
+          where wildfire activity was most intense in July 2024.
 
-      <p class="callout">
-        <strong>Try it:</strong> Select Northern California on the map
-        and click the Peak Wildfire Outbreak event to discover
-        where wildfire activity was most intense in July 2024.
-
-        You can also drag the timeline or press Play to explore
-        changes across California.
-      </p>
-
-    </article>
+          You can also drag the timeline or press Play to explore
+          changes across California.
+        </p>
+      </article>
 
       <article class="step takeaway-step" data-view="explorer" data-substep="takeaway">
+        <span class="step-tag">Chapter 05 · Key Takeaway</span>
 
-      <span class="step-tag">Chapter 05 · Key Takeaway</span>
+        <h2>Average Temperatures Don't Tell the Whole Story</h2>
 
-      <h2>Average Temperatures Don't Tell the Whole Story</h2>
+        <p>
+          California's wildfire activity is not just related to how
+          hot the state becomes, but also how quickly temperatures
+          change and how dry the atmosphere becomes.
 
-      <p>
-        California's wildfire activity is not just related to how
-        hot the state becomes, but also how quickly temperatures
-        change and how dry the atmosphere becomes.
+          By exploring daily observations, geographic regions,
+          and extreme events, we can uncover patterns that annual
+          averages alone might hide.
+        </p>
 
-        By exploring daily observations, geographic regions,
-        and extreme events, we can uncover patterns that annual
-        averages alone might hide.
-      </p>
+        <div class="takeaway-grid">
+          <div class="takeaway-stat">
+            <strong>8.4×</strong>
+            <span>As much wildfire power in 2024 as in 2023</span>
+          </div>
 
-      <div class="takeaway-grid">
+          <div class="takeaway-stat">
+            <strong>40%</strong>
+            <span>Of wildfire power occurred on just 15% of days
+            under hot and dry conditions</span>
+          </div>
 
-        <div class="takeaway-stat">
-          <strong>8.4×</strong>
-          <span>As much wildfire power in 2024 as in 2023</span>
+          <div class="takeaway-stat">
+            <strong>+27.6°C / +49.7°F</strong>
+            <span>Largest temperature increase in just seven days</span>
+          </div>
         </div>
-
-        <div class="takeaway-stat">
-          <strong>40%</strong>
-          <span>Of wildfire power occurred on just 15% of days
-          under hot and dry conditions</span>
-        </div>
-
-        <div class="takeaway-stat">
-          <strong>+27.6°C / +49.7°F</strong>
-          <span>Largest temperature increase in just seven days</span>
-        </div>
-
-      </div>
-
-    </article>
+      </article>
     </section>
   </main>
 
@@ -452,6 +444,6 @@
     </div>
   </footer>
 
-  <script src="js/main.js?v=7"></script>
+  <script src="js/main.js?v=9"></script>
 </body>
 </html>
